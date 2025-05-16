@@ -66,6 +66,17 @@ PciConfigError::setAddrRange(AddrRange range)
     pioPort.sendRangeChange();
 }
 
+AddrRangeList
+PciConfigError::getAddrRanges() const
+{
+    // Avoid triggering assertion error with zero size range.
+    if (pioSize == 0) {
+        return AddrRangeList();
+    }
+
+    return IsaFake::getAddrRanges();
+}
+
 PciUpstream::PciUpstream(const Params &p)
     : ClockedObject(p),
       upToDown(p.up_to_down),
@@ -95,6 +106,12 @@ PciUpstream::registerDevice(PciDevice *device, PciDevAddr dev_addr,
     return DeviceInterface(*this, dev_addr, pin);
 }
 
+PciUpstream::BridgeInterface
+PciUpstream::registerBridge()
+{
+    return BridgeInterface(*this);
+}
+
 PciDevice *
 PciUpstream::getDevice(const PciDevAddr &addr)
 {
@@ -115,6 +132,10 @@ PciUpstream::DeviceInterface::DeviceInterface(PciUpstream &upstream,
     : upstream(upstream), devAddr(dev_addr), interruptPin(pin)
 {}
 
+PciUpstream::BridgeInterface::BridgeInterface(PciUpstream &upstream)
+    : upstream(upstream)
+{}
+
 const std::string
 PciUpstream::DeviceInterface::name() const
 {
@@ -127,7 +148,7 @@ PciUpstream::DeviceInterface::postInt()
 {
     DPRINTF(PciUpstream, "postInt\n");
 
-    upstream.interfacePostInt(devAddr, interruptPin);
+    upstream.interfacePostInt(upstream.getBusNum(), devAddr, interruptPin);
 }
 
 void
@@ -135,12 +156,16 @@ PciUpstream::DeviceInterface::clearInt()
 {
     DPRINTF(PciUpstream, "clearInt\n");
 
-    upstream.interfaceClearInt(devAddr, interruptPin);
+    upstream.interfaceClearInt(upstream.getBusNum(), devAddr, interruptPin);
 }
 
 void
 PciUpstream::sendBusChange()
 {
+    // Update bridge and error device configuration range
+    upToDown->setConfigRange(getConfigAddrRange());
+    configErrorDevice->setAddrRange(getConfigAddrRange());
+
     for (std::pair<PciDevAddr, PciDevice *> device : devices) {
         device.second->recvBusChange();
     }

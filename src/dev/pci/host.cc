@@ -70,6 +70,17 @@ GenericPciHost::~GenericPciHost()
 {
 }
 
+Addr
+GenericPciHost::devConfigAddr(PciBusNum bus_num,
+                              const PciDevAddr &dev_addr) const
+{
+    Addr bus_addr = (bus_num << PCI_BUS_OFFSET) +
+                    (dev_addr.dev << PCI_DEVICE_OFFSET) +
+                    (dev_addr.func << PCI_FUNCTION_OFFSET);
+
+    return confBase + (bus_addr << confDeviceBits);
+}
+
 AddrRange
 GenericPciHost::getConfigAddrRange() const
 {
@@ -77,23 +88,34 @@ GenericPciHost::getConfigAddrRange() const
 }
 
 AddrRange
-GenericPciHost::interfaceConfigRange(const PciDevAddr &dev_addr) const
+GenericPciHost::interfaceConfigRange(PciBusNum bus_num,
+                                     const PciDevAddr &dev_addr) const
 {
-    Addr bus_addr = (getBusNum() << 8) + (dev_addr.dev << 3) + dev_addr.func;
-
-    Addr start = confBase + (bus_addr << confDeviceBits);
+    Addr start = devConfigAddr(bus_num, dev_addr);
 
     return RangeSize(start, 1 << confDeviceBits);
 }
 
+AddrRange
+GenericPciHost::interfaceBusConfigRange(PciBusNum start_bus,
+                                        PciBusNum end_bus) const
+{
+    Addr start = devConfigAddr(start_bus, PciDevAddr(0, 0));
+    Addr size = (end_bus - start_bus + 1) << (PCI_BUS_OFFSET + confDeviceBits);
+
+    return RangeSize(start, size);
+}
+
 void
-GenericPciHost::interfacePostInt(const PciDevAddr &addr, PciIntPin pin)
+GenericPciHost::interfacePostInt(PciBusNum bus_num, const PciDevAddr &addr,
+                                 PciIntPin pin)
 {
     platform.postPciInt(mapPciInterrupt(addr, pin));
 }
 
 void
-GenericPciHost::interfaceClearInt(const PciDevAddr &addr, PciIntPin pin)
+GenericPciHost::interfaceClearInt(PciBusNum bus_num, const PciDevAddr &addr,
+                                  PciIntPin pin)
 {
     platform.clearPciInt(mapPciInterrupt(addr, pin));
 }

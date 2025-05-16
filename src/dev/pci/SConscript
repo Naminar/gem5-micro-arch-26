@@ -58,6 +58,13 @@ SimObject('PciHost.py', sim_objects=['PciHost', 'GenericPciHost'])
 Source('host.cc')
 DebugFlag('PciHost')
 
+SimObject('PciToPciBridge.py', sim_objects=[
+    'PciToPciDevice', 'PciToPciBridge'
+])
+Source('p2p_device.cc')
+Source('p2p_bridge.cc')
+DebugFlag('PciToPciDevice')
+
 SimObject('CopyEngine.py', sim_objects=['CopyEngine'])
 Source('copy_engine.cc')
 DebugFlag('DMACopyEngine')

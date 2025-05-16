@@ -64,6 +64,8 @@ class PciConfigError : public IsaFake
     PciConfigError(const Params &p);
 
     void setAddrRange(AddrRange range);
+
+    AddrRangeList getAddrRanges() const override;
 };
 
 /**
@@ -148,7 +150,8 @@ class PciUpstream : public ClockedObject
         AddrRange
         configRange() const
         {
-            return upstream.interfaceConfigRange(devAddr);
+            return upstream.interfaceConfigRange(upstream.getBusNum(),
+                                                 devAddr);
         }
 
         /**
@@ -161,7 +164,8 @@ class PciUpstream : public ClockedObject
         Addr
         pioAddr(Addr addr) const
         {
-            return upstream.interfacePioAddr(devAddr, addr);
+            return upstream.interfacePioAddr(upstream.getBusNum(), devAddr,
+                                             addr);
         }
 
         /**
@@ -174,7 +178,8 @@ class PciUpstream : public ClockedObject
         Addr
         memAddr(Addr addr) const
         {
-            return upstream.interfaceMemAddr(devAddr, addr);
+            return upstream.interfaceMemAddr(upstream.getBusNum(), devAddr,
+                                             addr);
         }
 
         /**
@@ -187,7 +192,8 @@ class PciUpstream : public ClockedObject
         Addr
         dmaAddr(Addr addr) const
         {
-            return upstream.interfaceDmaAddr(devAddr, addr);
+            return upstream.interfaceDmaAddr(upstream.getBusNum(), devAddr,
+                                             addr);
         }
 
       protected:
@@ -195,6 +201,130 @@ class PciUpstream : public ClockedObject
 
         const PciDevAddr devAddr;
         const PciIntPin interruptPin;
+    };
+
+    /**
+     * Callback interface from downstream PCI bridge to the upstream.
+     *
+     * Downstream PCI to PCI bridge get instance of this class by calling
+     * registerBridge(). The main difference with DeviceInterface is that a bus
+     * number must be passed to the callbacks, instead of relying the current
+     * upstream bus number. This allows to centralize the address computation
+     * to the host bridge.
+     */
+    class BridgeInterface
+    {
+        friend class gem5::PciUpstream;
+
+      protected:
+        /**
+         * Instantiate a device interface
+         *
+         * @param upstream PCI upstream that this device belongs to.
+         * @param dev_addr The device's position on the PCI bus
+         * @param pin Interrupt pin
+         */
+        BridgeInterface(PciUpstream &upstream);
+
+      public:
+        BridgeInterface() = delete;
+        void operator=(const BridgeInterface &) = delete;
+
+        const std::string name() const;
+
+        /**
+         * Post a PCI interrupt to the CPU.
+         */
+        void
+        postInt(PciBusNum bus_num, const PciDevAddr &dev_addr, PciIntPin pin)
+        {
+            upstream.interfacePostInt(bus_num, dev_addr, pin);
+        }
+
+        /**
+         * Clear a posted PCI interrupt
+         */
+        void
+        clearInt(PciBusNum bus_num, const PciDevAddr &dev_addr, PciIntPin pin)
+        {
+            upstream.interfaceClearInt(bus_num, dev_addr, pin);
+        }
+
+        /**
+         * Calculate the physical address range of the PCI device
+         * configuration space for a device.
+         *
+         * @param bus_num Bus number to which the device is connected
+         * @param dev_addr Device bus address
+         * @return Address range in the system's physical address space.
+         */
+        AddrRange
+        configRange(PciBusNum bus_num, const PciDevAddr &dev_addr) const
+        {
+            return upstream.interfaceConfigRange(bus_num, dev_addr);
+        }
+
+        /**
+         * Calculate the physical address of an IO location on the PCI
+         * bus for a device.
+         *
+         * @param bus_num Bus number to which the device is connected
+         * @param dev_addr Device bus address
+         * @param addr Address in the PCI IO address space
+         * @return Address in the system's physical address space.
+         */
+        Addr
+        pioAddr(PciBusNum bus_num, const PciDevAddr &dev_addr, Addr addr) const
+        {
+            return upstream.interfacePioAddr(bus_num, dev_addr, addr);
+        }
+
+        /**
+         * Calculate the physical address of a non-prefetchable memory
+         * location in the PCI address space for a device.
+         *
+         * @param bus_num Bus number to which the device is connected
+         * @param dev_addr Device bus address
+         * @param addr Address in the PCI memory address space
+         * @return Address in the system's physical address space.
+         */
+        Addr
+        memAddr(PciBusNum bus_num, const PciDevAddr &dev_addr, Addr addr) const
+        {
+            return upstream.interfaceMemAddr(bus_num, dev_addr, addr);
+        }
+
+        /**
+         * Calculate the physical address of a prefetchable memory
+         * location in the PCI address space for a device.
+         *
+         * @param bus_num Bus number to which the device is connected
+         * @param dev_addr Device bus address
+         * @param addr Address in the PCI DMA memory address space
+         * @return Address in the system's physical address space.
+         */
+        Addr
+        dmaAddr(PciBusNum bus_num, const PciDevAddr &dev_addr, Addr addr) const
+        {
+            return upstream.interfaceDmaAddr(bus_num, dev_addr, addr);
+        }
+
+        /**
+         * Calculate the physical address range of the PCI configuration space
+         * for a range of buses.
+         *
+         * @param start_bus First bus of the range to get
+         * @param end_bus Last bus of the range to get, included
+         * @return Address range in the system's physical address space.
+         */
+        AddrRange
+        busConfigRange(PciBusNum start_bus, PciBusNum end_bus) const
+        {
+            return upstream.interfaceBusConfigRange(start_bus, end_bus);
+        }
+
+      protected:
+        PciUpstream &upstream;
     };
 
     /**
@@ -207,6 +337,16 @@ class PciUpstream : public ClockedObject
      */
     virtual DeviceInterface registerDevice(PciDevice *device,
                                            PciDevAddr dev_addr, PciIntPin pin);
+
+    /**
+     * Register a PCI device with the host.
+     *
+     * @param device Device to register
+     * @param dev_addr The device's position on the PCI bus
+     * @param pin Interrupt pin
+     * @return A device-specific DeviceInterface instance.
+     */
+    virtual BridgeInterface registerBridge();
 
     /** @} */
 
@@ -235,7 +375,8 @@ class PciUpstream : public ClockedObject
      * @param dev_addr The device's position on the PCI bus
      * @param pin PCI interrupt pin
      */
-    virtual void interfacePostInt(const PciDevAddr &dev_addr,
+    virtual void interfacePostInt(PciBusNum bus_num,
+                                  const PciDevAddr &dev_addr,
                                   PciIntPin pin) = 0;
 
     /**
@@ -244,7 +385,8 @@ class PciUpstream : public ClockedObject
      * @param dev_addr The device's position on the PCI bus
      * @param pin PCI interrupt pin
      */
-    virtual void interfaceClearInt(const PciDevAddr &dev_addr,
+    virtual void interfaceClearInt(PciBusNum bus_num,
+                                   const PciDevAddr &dev_addr,
                                    PciIntPin pin) = 0;
 
     /**
@@ -256,7 +398,8 @@ class PciUpstream : public ClockedObject
      *         space.
      */
     virtual AddrRange
-    interfaceConfigRange(const PciDevAddr &dev_addr) const = 0;
+    interfaceConfigRange(PciBusNum bus_num,
+                         const PciDevAddr &dev_addr) const = 0;
 
     /**
      * Calculate the physical address of an IO location on the PCI
@@ -266,7 +409,8 @@ class PciUpstream : public ClockedObject
      * @param pci_addr Address in the PCI IO address space
      * @return Address in the system's physical address space.
      */
-    virtual Addr interfacePioAddr(const PciDevAddr &dev_addr,
+    virtual Addr interfacePioAddr(PciBusNum bus_num,
+                                  const PciDevAddr &dev_addr,
                                   Addr pci_addr) const = 0;
 
     /**
@@ -277,7 +421,8 @@ class PciUpstream : public ClockedObject
      * @param pci_addr Address in the PCI memory address space
      * @return Address in the system's physical address space.
      */
-    virtual Addr interfaceMemAddr(const PciDevAddr &dev_addr,
+    virtual Addr interfaceMemAddr(PciBusNum bus_num,
+                                  const PciDevAddr &dev_addr,
                                   Addr pci_addr) const = 0;
 
     /**
@@ -288,8 +433,21 @@ class PciUpstream : public ClockedObject
      * @param pci_addr Address in the PCI DMA memory address space
      * @return Address in the system's physical address space.
      */
-    virtual Addr interfaceDmaAddr(const PciDevAddr &dev_addr,
+    virtual Addr interfaceDmaAddr(PciBusNum bus_num,
+                                  const PciDevAddr &dev_addr,
                                   Addr pci_addr) const = 0;
+
+    /**
+     * Get the range for the configuration memory space for which a downstream
+     * PCI bridge is responsible for.
+     *
+     * @param start_bus First bus for which the bridge is responsible
+     * (secondary bus number)
+     * @param end_bus Last bus for which the bridge is responsible, included
+     * (subordinate bus number)
+     */
+    virtual AddrRange interfaceBusConfigRange(PciBusNum start_bus,
+                                              PciBusNum end_bus) const = 0;
 
     /** @} */
 
@@ -319,6 +477,7 @@ class PciUpstream : public ClockedObject
     /** Currently registered PCI interfaces */
     std::map<PciDevAddr, PciDevice *> devices;
 
+  protected:
     /** The two one way bridges to connect both side buses */
     PciUpDownBridge *upToDown;
 

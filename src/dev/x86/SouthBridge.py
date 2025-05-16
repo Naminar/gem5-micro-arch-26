@@ -79,7 +79,7 @@ class SouthBridge(SimObject):
     # IDE controller
     ide = X86IdeController(disks=[], pci_func=0, pci_dev=4)
 
-    def attachIO(self, bus, pci_bus, dma_ports):
+    def attachIO(self, bus, pci_bus):
         # Route interrupt signals
         self.pic1.output = self.io_apic.inputs[0]
         self.pic2.output = self.pic1.inputs[2]
