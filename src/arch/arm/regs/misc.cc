@@ -3577,6 +3577,8 @@ ISA::initializeMiscRegMetadata()
       .reset([p,release=release] () {
         ISAR6 isar6 = p.id_isar6;
         isar6.jscvt = release->has(ArmExtension::FEAT_JSCVT) ? 0x1 : 0x0;
+        isar6.fhm = release->has(ArmExtension::FEAT_FP16) ? 0x1 :
+                    (release->has(ArmExtension::FEAT_FHM) ? 0x1 : 0x0);
         return isar6;
       }())
       .allPrivileges().exceptUserMode().writes(0);
@@ -4969,6 +4971,8 @@ ISA::initializeMiscRegMetadata()
               0x2 : release->has(ArmExtension::FEAT_FLAGM) ?
                   0x1 : 0x0;
           isar0_el1.rndr = release->has(ArmExtension::FEAT_RNG) ? 0x1 : 0x0;
+          isar0_el1.fhm = release->has(ArmExtension::FEAT_FP16) ? 0x1 :
+                          (release->has(ArmExtension::FEAT_FHM) ? 0x1 : 0x0);
           return isar0_el1;
       }())
       .faultRead(EL0, faultIdst)
@@ -4983,6 +4987,8 @@ ISA::initializeMiscRegMetadata()
           isar1_el1.jscvt = release->has(ArmExtension::FEAT_JSCVT) ? 0x1 : 0x0;
           isar1_el1.fcma = release->has(ArmExtension::FEAT_FCMA) ? 0x1 : 0x0;
           isar1_el1.gpa = release->has(ArmExtension::FEAT_PAuth) ? 0x1 : 0x0;
+          isar1_el1.frintts =
+              release->has(ArmExtension::FEAT_FRINTTS) ? 0x1 : 0x0;
           return isar1_el1;
       }())
       .faultRead(EL0, faultIdst)
@@ -5007,6 +5013,7 @@ ISA::initializeMiscRegMetadata()
           mmfr1_el1.hpds = release->has(ArmExtension::FEAT_HPDS) ? 0x1 : 0x0;
           mmfr1_el1.pan = release->has(ArmExtension::FEAT_PAN) ? 0x1 : 0x0;
           mmfr1_el1.hcx = release->has(ArmExtension::FEAT_HCX) ? 0x1 : 0x0;
+          mmfr1_el1.afp = release->has(ArmExtension::FEAT_AFP) ? 0x1 : 0x0;
           return mmfr1_el1;
       }())
       .faultRead(EL0, faultIdst)

@@ -1395,7 +1395,9 @@ def _get_to_path_and_downloader_partial(
                     )
 
             # This is the path to which the resource is to be stored.
-            to_path = os.path.join(resource_directory, resource_id)
+            to_path = os.path.join(
+                resource_directory, f"{resource_id}-{resource_version}"
+            )
 
         assert to_path
 
@@ -1452,7 +1454,7 @@ def _get_default_resource_dir() -> str:
                 return path  # If so, the path is valid and can be used.
         else:  # If the path does not exist, try to create it.
             try:
-                os.makedirs(path, exist_ok=False)
+                os.makedirs(path, exist_ok=True)
                 return path
             except OSError:
                 continue  # If the path cannot be created, then try another.

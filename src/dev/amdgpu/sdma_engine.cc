@@ -366,7 +366,8 @@ SDMAEngine::decodeNext(SDMAQueue *q)
         auto cb = new DmaVirtCallback<uint32_t>(
             [ = ] (const uint32_t &header)
                 { decodeHeader(q, header); });
-        dmaReadVirt(q->rptr(), sizeof(uint32_t), cb, &cb->dmaBuffer);
+        dmaReadVirt(q->rptr(), sizeof(uint32_t), cb, &cb->dmaBuffer,
+                sdma_delay);
     } else {
         // The driver expects the rptr to be written back to host memory
         // periodically. In simulation, we writeback rptr after each burst of
@@ -382,6 +383,9 @@ SDMAEngine::decodeNext(SDMAQueue *q)
         q->processing(false);
         if (q->parent()) {
             DPRINTF(SDMAEngine, "SDMA switching queues\n");
+            // If current vmid is non-zero, set it back to 0 before
+            // switching back to parent
+            cur_vmid = 0;
             decodeNext(q->parent());
         }
         cur_vmid = 0;
@@ -399,7 +403,8 @@ SDMAEngine::decodeHeader(SDMAQueue *q, uint32_t header)
     DmaVirtCallback<uint64_t> *cb = nullptr;
     void *dmaBuffer = nullptr;
 
-    DPRINTF(SDMAEngine, "SDMA opcode %p sub-opcode %p\n", opcode, sub_opcode);
+    DPRINTF(SDMAEngine, "SDMA header %x opcode %x sub-opcode %x\n",
+            header, opcode, sub_opcode);
 
     switch(opcode) {
       case SDMA_OP_NOP: {
@@ -424,7 +429,8 @@ SDMAEngine::decodeHeader(SDMAQueue *q, uint32_t header)
             cb = new DmaVirtCallback<uint64_t>(
                 [ = ] (const uint64_t &)
                     { copy(q, (sdmaCopy *)dmaBuffer); });
-            dmaReadVirt(q->rptr(), sizeof(sdmaCopy), cb, dmaBuffer);
+            dmaReadVirt(q->rptr(), sizeof(sdmaCopy), cb, dmaBuffer,
+                    sdma_delay);
             } break;
           case SDMA_SUBOP_COPY_LINEAR_SUB_WIND: {
             panic("SDMA_SUBOP_COPY_LINEAR_SUB_WIND not implemented");
@@ -460,7 +466,8 @@ SDMAEngine::decodeHeader(SDMAQueue *q, uint32_t header)
             cb = new DmaVirtCallback<uint64_t>(
                 [ = ] (const uint64_t &)
                     { write(q, (sdmaWrite *)dmaBuffer); });
-            dmaReadVirt(q->rptr(), sizeof(sdmaWrite), cb, dmaBuffer);
+            dmaReadVirt(q->rptr(), sizeof(sdmaWrite), cb, dmaBuffer,
+                    sdma_delay);
             } break;
           case SDMA_SUBOP_WRITE_TILED: {
             panic("SDMA_SUBOP_WRITE_TILED not implemented.\n");
@@ -474,8 +481,10 @@ SDMAEngine::decodeHeader(SDMAQueue *q, uint32_t header)
         dmaBuffer = new sdmaIndirectBuffer();
         cb = new DmaVirtCallback<uint64_t>(
             [ = ] (const uint64_t &)
-                { indirectBuffer(q, (sdmaIndirectBuffer *)dmaBuffer); });
-        dmaReadVirt(q->rptr(), sizeof(sdmaIndirectBuffer), cb, dmaBuffer);
+                { indirectBuffer(q, (sdmaIndirectBuffer *)dmaBuffer,
+                        header); });
+        dmaReadVirt(q->rptr(), sizeof(sdmaIndirectBuffer), cb, dmaBuffer,
+                sdma_delay);
         } break;
       case SDMA_OP_FENCE: {
         DPRINTF(SDMAEngine, "SDMA Fence packet\n");
@@ -483,7 +492,8 @@ SDMAEngine::decodeHeader(SDMAQueue *q, uint32_t header)
         cb = new DmaVirtCallback<uint64_t>(
             [ = ] (const uint64_t &)
                 { fence(q, (sdmaFence *)dmaBuffer); });
-        dmaReadVirt(q->rptr(), sizeof(sdmaFence), cb, dmaBuffer);
+        dmaReadVirt(q->rptr(), sizeof(sdmaFence), cb, dmaBuffer,
+                sdma_delay);
         } break;
       case SDMA_OP_TRAP: {
         DPRINTF(SDMAEngine, "SDMA Trap packet\n");
@@ -491,7 +501,8 @@ SDMAEngine::decodeHeader(SDMAQueue *q, uint32_t header)
         cb = new DmaVirtCallback<uint64_t>(
             [ = ] (const uint64_t &)
                 { trap(q, (sdmaTrap *)dmaBuffer); });
-        dmaReadVirt(q->rptr(), sizeof(sdmaTrap), cb, dmaBuffer);
+        dmaReadVirt(q->rptr(), sizeof(sdmaTrap), cb, dmaBuffer,
+                sdma_delay);
         } break;
       case SDMA_OP_SEM: {
         q->incRptr(sizeof(sdmaSemaphore));
@@ -504,7 +515,8 @@ SDMAEngine::decodeHeader(SDMAQueue *q, uint32_t header)
         cb = new DmaVirtCallback<uint64_t>(
             [ = ] (const uint64_t &)
                 { pollRegMem(q, header, (sdmaPollRegMem *)dmaBuffer); });
-        dmaReadVirt(q->rptr(), sizeof(sdmaPollRegMem), cb, dmaBuffer);
+        dmaReadVirt(q->rptr(), sizeof(sdmaPollRegMem), cb, dmaBuffer,
+                sdma_delay);
         switch (sub_opcode) {
           case SDMA_SUBOP_POLL_REG_WRITE_MEM: {
             panic("SDMA_SUBOP_POLL_REG_WRITE_MEM not implemented");
@@ -530,7 +542,8 @@ SDMAEngine::decodeHeader(SDMAQueue *q, uint32_t header)
         cb = new DmaVirtCallback<uint64_t>(
             [ = ] (const uint64_t &)
                 { atomic(q, header, (sdmaAtomic *)dmaBuffer); });
-        dmaReadVirt(q->rptr(), sizeof(sdmaAtomic), cb, dmaBuffer);
+        dmaReadVirt(q->rptr(), sizeof(sdmaAtomic), cb, dmaBuffer,
+                sdma_delay);
         } break;
       case SDMA_OP_CONST_FILL: {
         DPRINTF(SDMAEngine, "SDMA Constant fill packet\n");
@@ -538,7 +551,8 @@ SDMAEngine::decodeHeader(SDMAQueue *q, uint32_t header)
         cb = new DmaVirtCallback<uint64_t>(
             [ = ] (const uint64_t &)
                 { constFill(q, (sdmaConstFill *)dmaBuffer, header); });
-        dmaReadVirt(q->rptr(), sizeof(sdmaConstFill), cb, dmaBuffer);
+        dmaReadVirt(q->rptr(), sizeof(sdmaConstFill), cb, dmaBuffer,
+                sdma_delay);
         } break;
       case SDMA_OP_PTEPDE: {
         DPRINTF(SDMAEngine, "SDMA PTEPDE packet\n");
@@ -549,7 +563,8 @@ SDMAEngine::decodeHeader(SDMAQueue *q, uint32_t header)
             cb = new DmaVirtCallback<uint64_t>(
                 [ = ] (const uint64_t &)
                     { ptePde(q, (sdmaPtePde *)dmaBuffer); });
-            dmaReadVirt(q->rptr(), sizeof(sdmaPtePde), cb, dmaBuffer);
+            dmaReadVirt(q->rptr(), sizeof(sdmaPtePde), cb, dmaBuffer,
+                    sdma_delay);
             break;
           case SDMA_SUBOP_PTEPDE_COPY:
             panic("SDMA_SUBOP_PTEPDE_COPY not implemented");
@@ -588,7 +603,8 @@ SDMAEngine::decodeHeader(SDMAQueue *q, uint32_t header)
         cb = new DmaVirtCallback<uint64_t>(
             [ = ] (const uint64_t &)
                 { srbmWrite(q, header, (sdmaSRBMWrite *)dmaBuffer); });
-        dmaReadVirt(q->rptr(), sizeof(sdmaSRBMWrite), cb, dmaBuffer);
+        dmaReadVirt(q->rptr(), sizeof(sdmaSRBMWrite), cb, dmaBuffer,
+                sdma_delay);
         } break;
       case SDMA_OP_PRE_EXE: {
         q->incRptr(sizeof(sdmaPredExec));
@@ -620,7 +636,7 @@ SDMAEngine::write(SDMAQueue *q, sdmaWrite *pkt)
     auto cb = new DmaVirtCallback<uint64_t>(
         [ = ] (const uint64_t &) { writeReadData(q, pkt, dmaBuffer); });
     dmaReadVirt(q->rptr(), sizeof(uint32_t) * pkt->count, cb,
-                (void *)dmaBuffer);
+                (void *)dmaBuffer, sdma_delay);
 }
 
 /* Completion of data reading for a write packet. */
@@ -647,7 +663,7 @@ SDMAEngine::writeReadData(SDMAQueue *q, sdmaWrite *pkt, uint32_t *dmaBuffer)
         gpuDevice->getMemMgr()->writeRequest(mmhub_addr, (uint8_t *)dmaBuffer,
                                            bufferSize, 0, cb);
     } else {
-        if (q->priv()) {
+        if (q->priv() && cur_vmid == 0) {
             pkt->dest = getGARTAddr(pkt->dest);
         }
         auto cb = new DmaVirtCallback<uint32_t>(
@@ -693,8 +709,13 @@ SDMAEngine::copy(SDMAQueue *q, sdmaCopy *pkt)
             pkt->source, pkt->dest, pkt->count);
     q->incRptr(sizeof(sdmaCopy));
     // count represents the number of bytes - 1 to be copied
-    pkt->count++;
-    if (q->priv()) {
+    // However, when vmid != 0, the sdma copies count number
+    // of bytes
+    if (cur_vmid == 0) {
+        pkt->count++;
+    }
+
+    if (q->priv() && cur_vmid == 0) {
         if (!gpuDevice->getVM().inMMHUB(pkt->source)) {
             DPRINTF(SDMAEngine, "Getting GART addr for %lx\n", pkt->source);
             pkt->source = getGARTAddr(pkt->source);
@@ -729,7 +750,8 @@ SDMAEngine::copy(SDMAQueue *q, sdmaCopy *pkt)
     } else {
         auto cb = new DmaVirtCallback<uint64_t>(
             [ = ] (const uint64_t &) { copyReadData(q, pkt, dmaBuffer); });
-        dmaReadVirt(pkt->source, pkt->count, cb, (void *)dmaBuffer);
+        dmaReadVirt(pkt->source, pkt->count, cb, (void *)dmaBuffer,
+                sdma_delay);
     }
 }
 
@@ -825,9 +847,11 @@ SDMAEngine::copyCleanup(uint8_t *dmaBuffer)
 
 /* Implements an indirect buffer packet. */
 void
-SDMAEngine::indirectBuffer(SDMAQueue *q, sdmaIndirectBuffer *pkt)
+SDMAEngine::indirectBuffer(SDMAQueue *q, sdmaIndirectBuffer *pkt,
+        uint32_t header)
 {
-    if (q->priv()) {
+    cur_vmid = (header >> 16) & 0xF;
+    if (q->priv() && cur_vmid == 0) {
         q->ib()->base(getGARTAddr(pkt->base));
     } else {
         q->ib()->base(pkt->base);
@@ -847,7 +871,7 @@ void
 SDMAEngine::fence(SDMAQueue *q, sdmaFence *pkt)
 {
     q->incRptr(sizeof(sdmaFence));
-    if (q->priv()) {
+    if (q->priv() && cur_vmid == 0) {
         pkt->dest = getGARTAddr(pkt->dest);
     }
 
@@ -880,6 +904,22 @@ SDMAEngine::trap(SDMAQueue *q, sdmaTrap *pkt)
     int node_id = 0;
     int local_id = getId();
 
+    if (gpuDevice->getGfxVersion() == GfxVersion::gfx942) {
+        node_id = getId() >> 2;
+
+        // For most SDMAs the "node_id" for the interrupt handler is the SDMA
+        // id / 4. node_id of 2 is used by some other IP, so this gets changed
+        // to node_id 4:
+        // SDMA 0-3: node_id 0
+        // SDMA 4-7: node_id 1
+        // SDMA 8-11: node_id 4
+        // SDMA 12-15: node_id 3
+        if (node_id == 2) {
+            node_id += 2;
+        }
+
+        local_id = getId() % 4;
+    }
     gpuDevice->getIH()->prepareInterruptCookie(pkt->intrContext, ring_id,
                                                getIHClientId(local_id),
                                                TRAP_ID, 2*node_id);
@@ -929,6 +969,10 @@ SDMAEngine::pollRegMem(SDMAQueue *q, uint32_t header, sdmaPollRegMem *pkt)
     sdmaPollRegMemHeader prm_header;
     prm_header.ordinal = header;
 
+    if (q->priv() && cur_vmid == 0) {
+        pkt->address = getGARTAddr(pkt->address);
+    }
+
     DPRINTF(SDMAEngine, "POLL_REGMEM: M=%d, func=%d, op=%d, addr=%p, ref=%d, "
             "mask=%p, retry=%d, pinterval=%d\n", prm_header.mode,
             prm_header.func, prm_header.op, pkt->address, pkt->ref, pkt->mask,
@@ -943,7 +987,7 @@ SDMAEngine::pollRegMem(SDMAQueue *q, uint32_t header, sdmaPollRegMem *pkt)
                 [ = ] (const uint32_t &dma_buffer) {
                     pollRegMemRead(q, header, pkt, dma_buffer, 0); });
             dmaReadVirt(pkt->address, sizeof(uint32_t), cb,
-                        (void *)&cb->dmaBuffer);
+                        (void *)&cb->dmaBuffer, sdma_delay);
         } else {
             panic("SDMA poll mem operation not implemented.");
             skip = true;
@@ -982,7 +1026,7 @@ SDMAEngine::pollRegMemRead(SDMAQueue *q, uint32_t header, sdmaPollRegMem *pkt,
             [ = ] (const uint32_t &dma_buffer) {
                 pollRegMemRead(q, header, pkt, dma_buffer, count + 1); });
         dmaReadVirt(pkt->address, sizeof(uint32_t), cb,
-                    (void *)&cb->dmaBuffer);
+                    (void *)&cb->dmaBuffer, sdma_delay);
     } else {
         DPRINTF(SDMAEngine, "SDMA polling mem addr %p, val %d ref %d done.\n",
                 pkt->address, dma_buffer, pkt->ref);
@@ -1053,7 +1097,7 @@ SDMAEngine::ptePde(SDMAQueue *q, sdmaPtePde *pkt)
                                              sizeof(uint64_t) * pkt->count, 0,
                                              cb);
     } else {
-        if (q->priv()) {
+        if (q->priv() && cur_vmid == 0) {
             pkt->dest = getGARTAddr(pkt->dest);
         }
         auto cb = new DmaVirtCallback<uint64_t>(
@@ -1109,7 +1153,8 @@ SDMAEngine::atomic(SDMAQueue *q, uint32_t header, sdmaAtomic *pkt)
     auto cb = new DmaVirtCallback<uint64_t>(
         [ = ] (const uint64_t &)
             { atomicData(q, header, pkt, dmaBuffer); });
-    dmaReadVirt(pkt->addr, sizeof(uint64_t), cb, (void *)dmaBuffer);
+    dmaReadVirt(pkt->addr, sizeof(uint64_t), cb, (void *)dmaBuffer,
+            sdma_delay);
 }
 
 void
