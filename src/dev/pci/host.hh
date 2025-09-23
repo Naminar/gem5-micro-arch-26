@@ -119,24 +119,24 @@ class GenericPciHost : public PciHost
 
   protected: // PciUpstream
     AddrRange interfaceConfigRange(PciBusNum bus_num,
-                                   const PciDevAddr &dev_addr) const override;
+                                   PciDevice *device) const override;
 
     Addr
-    interfacePioAddr(PciBusNum bus_num, const PciDevAddr &dev_addr,
+    interfacePioAddr(PciBusNum bus_num, PciDevice *device,
                      Addr pci_addr) const override
     {
         return pciPioBase + pci_addr;
     }
 
     Addr
-    interfaceMemAddr(PciBusNum bus_num, const PciDevAddr &dev_addr,
+    interfaceMemAddr(PciBusNum bus_num, PciDevice *device,
                      Addr pci_addr) const override
     {
         return pciMemBase + pci_addr;
     }
 
     Addr
-    interfaceDmaAddr(PciBusNum bus_num, const PciDevAddr &dev_addr,
+    interfaceDmaAddr(PciBusNum bus_num, PciDevice *device,
                      Addr pci_addr) const override
     {
         return pciDmaBase + pci_addr;
@@ -152,13 +152,12 @@ class GenericPciHost : public PciHost
     }
 
   protected: // Interrupt handling
-    void interfacePostInt(PciBusNum bus_num, const PciDevAddr &addr,
+    void interfacePostInt(PciBusNum bus_num, PciDevice *addr,
                           PciIntPin pin) override;
-    void interfaceClearInt(PciBusNum bus_num, const PciDevAddr &addr,
+    void interfaceClearInt(PciBusNum bus_num, PciDevice *addr,
                            PciIntPin pin) override;
 
-    virtual uint32_t mapPciInterrupt(const PciDevAddr &dev_addr,
-                                     PciIntPin pin) const;
+    virtual uint32_t mapPciInterrupt(PciDevice *device, PciIntPin pin) const;
 
   protected:
     Addr devConfigAddr(PciBusNum bus_num, const PciDevAddr &dev_addr) const;

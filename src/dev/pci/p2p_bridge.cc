@@ -90,50 +90,50 @@ PciToPciBridge::getConfigAddrRange() const
 
 AddrRange
 PciToPciBridge::interfaceConfigRange(PciBusNum bus_num,
-                                     const PciDevAddr &dev_addr) const
+                                     PciDevice *device) const
 {
     if (!isDownstreamBus(bus_num)) {
         return AddrRange();
     }
 
-    return nextUpstream.configRange(bus_num, dev_addr);
+    return nextUpstream.configRange(bus_num, device);
 }
 
 Addr
-PciToPciBridge::interfacePioAddr(PciBusNum bus_num, const PciDevAddr &dev_addr,
+PciToPciBridge::interfacePioAddr(PciBusNum bus_num, PciDevice *device,
                                  Addr pci_addr) const
 {
     if (!isDownstreamBus(bus_num)) {
         return 0;
     }
 
-    return nextUpstream.pioAddr(bus_num, dev_addr, pci_addr);
+    return nextUpstream.pioAddr(bus_num, device, pci_addr);
 }
 
 Addr
-PciToPciBridge::interfaceMemAddr(PciBusNum bus_num, const PciDevAddr &dev_addr,
+PciToPciBridge::interfaceMemAddr(PciBusNum bus_num, PciDevice *device,
                                  Addr pci_addr) const
 {
     if (!isDownstreamBus(bus_num)) {
         return 0;
     }
 
-    return nextUpstream.memAddr(bus_num, dev_addr, pci_addr);
+    return nextUpstream.memAddr(bus_num, device, pci_addr);
 }
 
 Addr
-PciToPciBridge::interfaceDmaAddr(PciBusNum bus_num, const PciDevAddr &dev_addr,
+PciToPciBridge::interfaceDmaAddr(PciBusNum bus_num, PciDevice *device,
                                  Addr pci_addr) const
 {
     if (!isDownstreamBus(bus_num)) {
         return 0;
     }
 
-    return nextUpstream.dmaAddr(bus_num, dev_addr, pci_addr);
+    return nextUpstream.dmaAddr(bus_num, device, pci_addr);
 }
 
 void
-PciToPciBridge::interfacePostInt(PciBusNum bus_num, const PciDevAddr &dev_addr,
+PciToPciBridge::interfacePostInt(PciBusNum bus_num, PciDevice *device,
                                  PciIntPin pin)
 {
     if (!isDownstreamBus(bus_num)) {
@@ -141,19 +141,19 @@ PciToPciBridge::interfacePostInt(PciBusNum bus_num, const PciDevAddr &dev_addr,
         return;
     }
 
-    nextUpstream.postInt(bus_num, dev_addr, pin);
+    nextUpstream.postInt(bus_num, device, pin);
 }
 
 void
-PciToPciBridge::interfaceClearInt(PciBusNum bus_num,
-                                  const PciDevAddr &dev_addr, PciIntPin pin)
+PciToPciBridge::interfaceClearInt(PciBusNum bus_num, PciDevice *device,
+                                  PciIntPin pin)
 {
     if (!isDownstreamBus(bus_num)) {
         warn("Clearing interrupt on unmapped bus\n");
         return;
     }
 
-    nextUpstream.clearInt(bus_num, dev_addr, pin);
+    nextUpstream.clearInt(bus_num, device, pin);
 }
 
 AddrRange

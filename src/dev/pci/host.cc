@@ -89,9 +89,9 @@ GenericPciHost::getConfigAddrRange() const
 
 AddrRange
 GenericPciHost::interfaceConfigRange(PciBusNum bus_num,
-                                     const PciDevAddr &dev_addr) const
+                                     PciDevice *device) const
 {
-    Addr start = devConfigAddr(bus_num, dev_addr);
+    Addr start = devConfigAddr(bus_num, device->devAddr());
 
     return RangeSize(start, 1 << confDeviceBits);
 }
@@ -107,26 +107,23 @@ GenericPciHost::interfaceBusConfigRange(PciBusNum start_bus,
 }
 
 void
-GenericPciHost::interfacePostInt(PciBusNum bus_num, const PciDevAddr &addr,
+GenericPciHost::interfacePostInt(PciBusNum bus_num, PciDevice *device,
                                  PciIntPin pin)
 {
-    platform.postPciInt(mapPciInterrupt(addr, pin));
+    platform.postPciInt(mapPciInterrupt(device, pin));
 }
 
 void
-GenericPciHost::interfaceClearInt(PciBusNum bus_num, const PciDevAddr &addr,
+GenericPciHost::interfaceClearInt(PciBusNum bus_num, PciDevice *device,
                                   PciIntPin pin)
 {
-    platform.clearPciInt(mapPciInterrupt(addr, pin));
+    platform.clearPciInt(mapPciInterrupt(device, pin));
 }
 
 uint32_t
-GenericPciHost::mapPciInterrupt(const PciDevAddr &addr, PciIntPin pin) const
+GenericPciHost::mapPciInterrupt(PciDevice *device, PciIntPin pin) const
 {
-    const PciDevice *dev(getDevice(addr));
-    assert(dev);
-
-    return dev->interruptLine();
+    return device->interruptLine();
 }
 
 } // namespace gem5

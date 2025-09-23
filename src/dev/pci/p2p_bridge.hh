@@ -72,23 +72,23 @@ class PciToPciBridge : public PciUpstream
 
   protected:
     AddrRange interfaceConfigRange(PciBusNum bus_num,
-                                   const PciDevAddr &dev_addr) const override;
+                                   PciDevice *device) const override;
 
-    Addr interfacePioAddr(PciBusNum bus_num, const PciDevAddr &dev_addr,
+    Addr interfacePioAddr(PciBusNum bus_num, PciDevice *device,
                           Addr pci_addr) const override;
 
-    Addr interfaceMemAddr(PciBusNum bus_num, const PciDevAddr &dev_addr,
+    Addr interfaceMemAddr(PciBusNum bus_num, PciDevice *device,
                           Addr pci_addr) const override;
 
-    Addr interfaceDmaAddr(PciBusNum bus_num, const PciDevAddr &dev_addr,
+    Addr interfaceDmaAddr(PciBusNum bus_num, PciDevice *device,
                           Addr pci_addr) const override;
 
     AddrRange interfaceBusConfigRange(PciBusNum start_bus,
                                       PciBusNum end_bus) const override;
 
-    void interfacePostInt(PciBusNum bus_num, const PciDevAddr &dev_addr,
+    void interfacePostInt(PciBusNum bus_num, PciDevice *device,
                           PciIntPin pin) override;
-    void interfaceClearInt(PciBusNum bus_num, const PciDevAddr &dev_addr,
+    void interfaceClearInt(PciBusNum bus_num, PciDevice *device,
                            PciIntPin pin) override;
 
     PciBusNum getBusNum() const override;

@@ -119,10 +119,10 @@ class PciUpstream : public ClockedObject
          * Instantiate a device interface
          *
          * @param upstream PCI upstream that this device belongs to.
-         * @param dev_addr The device's position on the PCI bus
+         * @param device The PCI device
          * @param pin Interrupt pin
          */
-        DeviceInterface(PciUpstream &upstream, const PciDevAddr &dev_addr,
+        DeviceInterface(PciUpstream &upstream, PciDevice *device,
                         PciIntPin pin);
 
       public:
@@ -150,8 +150,7 @@ class PciUpstream : public ClockedObject
         AddrRange
         configRange() const
         {
-            return upstream.interfaceConfigRange(upstream.getBusNum(),
-                                                 devAddr);
+            return upstream.interfaceConfigRange(upstream.getBusNum(), device);
         }
 
         /**
@@ -164,7 +163,7 @@ class PciUpstream : public ClockedObject
         Addr
         pioAddr(Addr addr) const
         {
-            return upstream.interfacePioAddr(upstream.getBusNum(), devAddr,
+            return upstream.interfacePioAddr(upstream.getBusNum(), device,
                                              addr);
         }
 
@@ -178,7 +177,7 @@ class PciUpstream : public ClockedObject
         Addr
         memAddr(Addr addr) const
         {
-            return upstream.interfaceMemAddr(upstream.getBusNum(), devAddr,
+            return upstream.interfaceMemAddr(upstream.getBusNum(), device,
                                              addr);
         }
 
@@ -192,14 +191,14 @@ class PciUpstream : public ClockedObject
         Addr
         dmaAddr(Addr addr) const
         {
-            return upstream.interfaceDmaAddr(upstream.getBusNum(), devAddr,
+            return upstream.interfaceDmaAddr(upstream.getBusNum(), device,
                                              addr);
         }
 
       protected:
         PciUpstream &upstream;
 
-        const PciDevAddr devAddr;
+        PciDevice *device;
         const PciIntPin interruptPin;
     };
 
@@ -221,8 +220,6 @@ class PciUpstream : public ClockedObject
          * Instantiate a device interface
          *
          * @param upstream PCI upstream that this device belongs to.
-         * @param dev_addr The device's position on the PCI bus
-         * @param pin Interrupt pin
          */
         BridgeInterface(PciUpstream &upstream);
 
@@ -236,18 +233,18 @@ class PciUpstream : public ClockedObject
          * Post a PCI interrupt to the CPU.
          */
         void
-        postInt(PciBusNum bus_num, const PciDevAddr &dev_addr, PciIntPin pin)
+        postInt(PciBusNum bus_num, PciDevice *device, PciIntPin pin)
         {
-            upstream.interfacePostInt(bus_num, dev_addr, pin);
+            upstream.interfacePostInt(bus_num, device, pin);
         }
 
         /**
          * Clear a posted PCI interrupt
          */
         void
-        clearInt(PciBusNum bus_num, const PciDevAddr &dev_addr, PciIntPin pin)
+        clearInt(PciBusNum bus_num, PciDevice *device, PciIntPin pin)
         {
-            upstream.interfaceClearInt(bus_num, dev_addr, pin);
+            upstream.interfaceClearInt(bus_num, device, pin);
         }
 
         /**
@@ -255,13 +252,13 @@ class PciUpstream : public ClockedObject
          * configuration space for a device.
          *
          * @param bus_num Bus number to which the device is connected
-         * @param dev_addr Device bus address
+         * @param device Original device requesting translation
          * @return Address range in the system's physical address space.
          */
         AddrRange
-        configRange(PciBusNum bus_num, const PciDevAddr &dev_addr) const
+        configRange(PciBusNum bus_num, PciDevice *device) const
         {
-            return upstream.interfaceConfigRange(bus_num, dev_addr);
+            return upstream.interfaceConfigRange(bus_num, device);
         }
 
         /**
@@ -269,14 +266,14 @@ class PciUpstream : public ClockedObject
          * bus for a device.
          *
          * @param bus_num Bus number to which the device is connected
-         * @param dev_addr Device bus address
+         * @param device Original device requesting translation
          * @param addr Address in the PCI IO address space
          * @return Address in the system's physical address space.
          */
         Addr
-        pioAddr(PciBusNum bus_num, const PciDevAddr &dev_addr, Addr addr) const
+        pioAddr(PciBusNum bus_num, PciDevice *device, Addr addr) const
         {
-            return upstream.interfacePioAddr(bus_num, dev_addr, addr);
+            return upstream.interfacePioAddr(bus_num, device, addr);
         }
 
         /**
@@ -284,14 +281,14 @@ class PciUpstream : public ClockedObject
          * location in the PCI address space for a device.
          *
          * @param bus_num Bus number to which the device is connected
-         * @param dev_addr Device bus address
+         * @param device Original device requesting translation
          * @param addr Address in the PCI memory address space
          * @return Address in the system's physical address space.
          */
         Addr
-        memAddr(PciBusNum bus_num, const PciDevAddr &dev_addr, Addr addr) const
+        memAddr(PciBusNum bus_num, PciDevice *device, Addr addr) const
         {
-            return upstream.interfaceMemAddr(bus_num, dev_addr, addr);
+            return upstream.interfaceMemAddr(bus_num, device, addr);
         }
 
         /**
@@ -299,14 +296,14 @@ class PciUpstream : public ClockedObject
          * location in the PCI address space for a device.
          *
          * @param bus_num Bus number to which the device is connected
-         * @param dev_addr Device bus address
+         * @param device Original device requesting translation
          * @param addr Address in the PCI DMA memory address space
          * @return Address in the system's physical address space.
          */
         Addr
-        dmaAddr(PciBusNum bus_num, const PciDevAddr &dev_addr, Addr addr) const
+        dmaAddr(PciBusNum bus_num, PciDevice *device, Addr addr) const
         {
-            return upstream.interfaceDmaAddr(bus_num, dev_addr, addr);
+            return upstream.interfaceDmaAddr(bus_num, device, addr);
         }
 
         /**
@@ -372,69 +369,69 @@ class PciUpstream : public ClockedObject
     /**
      * Post an interrupt to the CPU.
      *
-     * @param dev_addr The device's position on the PCI bus
+     * @param bus_num Bus number to which the device is connected
+     * @param device PCI device posting an interrupt
      * @param pin PCI interrupt pin
      */
-    virtual void interfacePostInt(PciBusNum bus_num,
-                                  const PciDevAddr &dev_addr,
+    virtual void interfacePostInt(PciBusNum bus_num, PciDevice *device,
                                   PciIntPin pin) = 0;
 
     /**
-     * Post an interrupt to the CPU.
+     * Clear an interrupt to the CPU.
      *
-     * @param dev_addr The device's position on the PCI bus
+     * @param bus_num Bus number to which the device is connected
+     * @param device PCI device clearing an interrupt
      * @param pin PCI interrupt pin
      */
-    virtual void interfaceClearInt(PciBusNum bus_num,
-                                   const PciDevAddr &dev_addr,
+    virtual void interfaceClearInt(PciBusNum bus_num, PciDevice *device,
                                    PciIntPin pin) = 0;
 
     /**
      * Calculate the physical address range of the PCI device
      * configuration space.
      *
-     * @param dev_addr The device's position on the PCI bus
+     * @param bus_num Bus number to which the device is connected
+     * @param device PCI device requesting the translation
      * @return Configuration address range in the system's physical address
      *         space.
      */
-    virtual AddrRange
-    interfaceConfigRange(PciBusNum bus_num,
-                         const PciDevAddr &dev_addr) const = 0;
+    virtual AddrRange interfaceConfigRange(PciBusNum bus_num,
+                                           PciDevice *device) const = 0;
 
     /**
      * Calculate the physical address of an IO location on the PCI
      * bus.
      *
-     * @param dev_addr The device's position on the PCI bus
+     * @param bus_num Bus number to which the device is connected
+     * @param device PCI device requesting the translation
      * @param pci_addr Address in the PCI IO address space
      * @return Address in the system's physical address space.
      */
-    virtual Addr interfacePioAddr(PciBusNum bus_num,
-                                  const PciDevAddr &dev_addr,
+    virtual Addr interfacePioAddr(PciBusNum bus_num, PciDevice *device,
                                   Addr pci_addr) const = 0;
 
     /**
      * Calculate the physical address of a non-prefetchable memory
      * location in the PCI address space.
      *
-     * @param dev_addr The device's position on the PCI bus
+     * @param bus_num Bus number to which the device is connected
+     * @param device PCI device requesting the translation
      * @param pci_addr Address in the PCI memory address space
      * @return Address in the system's physical address space.
      */
-    virtual Addr interfaceMemAddr(PciBusNum bus_num,
-                                  const PciDevAddr &dev_addr,
+    virtual Addr interfaceMemAddr(PciBusNum bus_num, PciDevice *device,
                                   Addr pci_addr) const = 0;
 
     /**
      * Calculate the physical address of a prefetchable memory
      * location in the PCI address space.
      *
-     * @param dev_addr The device's position on the PCI bus
+     * @param bus_num Bus number to which the device is connected
+     * @param device PCI device requesting the translation
      * @param pci_addr Address in the PCI DMA memory address space
      * @return Address in the system's physical address space.
      */
-    virtual Addr interfaceDmaAddr(PciBusNum bus_num,
-                                  const PciDevAddr &dev_addr,
+    virtual Addr interfaceDmaAddr(PciBusNum bus_num, PciDevice *device,
                                   Addr pci_addr) const = 0;
 
     /**

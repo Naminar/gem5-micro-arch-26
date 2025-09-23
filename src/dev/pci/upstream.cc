@@ -103,7 +103,7 @@ PciUpstream::registerDevice(PciDevice *device, PciDevAddr dev_addr,
     fatal_if(!map_entry.second, "%02x:%02x.%i: PCI bus ID collision\n",
              getBusNum(), dev_addr.dev, dev_addr.func);
 
-    return DeviceInterface(*this, dev_addr, pin);
+    return DeviceInterface(*this, device, pin);
 }
 
 PciUpstream::BridgeInterface
@@ -127,9 +127,8 @@ PciUpstream::getDevice(const PciDevAddr &addr) const
 }
 
 PciUpstream::DeviceInterface::DeviceInterface(PciUpstream &upstream,
-                                              const PciDevAddr &dev_addr,
-                                              PciIntPin pin)
-    : upstream(upstream), devAddr(dev_addr), interruptPin(pin)
+                                              PciDevice *device, PciIntPin pin)
+    : upstream(upstream), device(device), interruptPin(pin)
 {}
 
 PciUpstream::BridgeInterface::BridgeInterface(PciUpstream &upstream)
@@ -139,8 +138,9 @@ PciUpstream::BridgeInterface::BridgeInterface(PciUpstream &upstream)
 const std::string
 PciUpstream::DeviceInterface::name() const
 {
+    PciDevAddr dev_addr = device->devAddr();
     return csprintf("%s.interface[%02x:%02x.%i]", upstream.name(),
-                    upstream.getBusNum(), devAddr.dev, devAddr.func);
+                    upstream.getBusNum(), dev_addr.dev, dev_addr.func);
 }
 
 void
@@ -148,7 +148,7 @@ PciUpstream::DeviceInterface::postInt()
 {
     DPRINTF(PciUpstream, "postInt\n");
 
-    upstream.interfacePostInt(upstream.getBusNum(), devAddr, interruptPin);
+    upstream.interfacePostInt(upstream.getBusNum(), device, interruptPin);
 }
 
 void
@@ -156,7 +156,7 @@ PciUpstream::DeviceInterface::clearInt()
 {
     DPRINTF(PciUpstream, "clearInt\n");
 
-    upstream.interfaceClearInt(upstream.getBusNum(), devAddr, interruptPin);
+    upstream.interfaceClearInt(upstream.getBusNum(), device, interruptPin);
 }
 
 void
