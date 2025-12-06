@@ -41,6 +41,8 @@
 
 #include "cpu/pred/conditional.hh"
 
+#include "base/types.hh"
+
 namespace gem5
 {
 
@@ -48,15 +50,14 @@ namespace branch_prediction
 {
 
 ConditionalPredictor::ConditionalPredictor(const Params &params)
-    : SimObject(params),
-      instShiftAmt(params.instShiftAmt)
-{
-}
-
+    : ClockedObject(params),
+      instShiftAmt(params.instShiftAmt),
+      staticLatency(params.latency)
+{}
 
 void
-ConditionalPredictor::branchPlaceholder(ThreadID tid, Addr pc,
-                             bool uncond, void * &bp_history)
+ConditionalPredictor::branchPlaceholder(ThreadID tid, Addr pc, bool uncond,
+                                        void *&bp_history)
 {
     panic("BPredUnit::branchPlaceholder() not implemented for this BP.\n");
 }
