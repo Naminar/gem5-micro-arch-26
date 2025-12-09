@@ -65,7 +65,7 @@ struct BTBLookupResult
   bool l1_hit;
   /** Whether the lookup hit in the L2 BTB (Only for two level BTB) */
   bool l2_hit;
-      
+
   BTBLookupResult(const PCStateBase* _target = nullptr, Cycles _latency = Cycles(0), bool _l1_hit = false, bool _l2_hit = false)
       : target(_target), latency(_latency), l1_hit(_l1_hit), l2_hit(_l2_hit) {}
 };

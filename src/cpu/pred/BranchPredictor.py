@@ -145,6 +145,7 @@ class SimpleBTB(BranchTargetBuffer):
         "BTB indexing policy",
     )
 
+
 class TwoLevelBTB(BranchTargetBuffer):
     type = "TwoLevelBTB"
     cxx_class = "gem5::branch_prediction::TwoLevelBTB"
@@ -183,6 +184,7 @@ class TwoLevelBTB(BranchTargetBuffer):
         ),
         "L2 BTB indexing policy",
     )
+
 
 class ConditionalPredictor(ClockedObject):
     type = "ConditionalPredictor"

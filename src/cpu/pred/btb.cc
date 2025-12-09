@@ -45,7 +45,7 @@ namespace gem5
 
 namespace branch_prediction
 {
-    
+
 BranchTargetBuffer::BranchTargetBuffer(const Params &params)
     : ClockedObject(params),
       numThreads(params.numThreads),
