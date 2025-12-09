@@ -49,6 +49,7 @@
 #include "cpu/inst_seq.hh"
 #include "cpu/pred/branch_type.hh"
 #include "cpu/pred/btb.hh"
+#include "cpu/pred/two_level_btb.hh"
 #include "cpu/pred/conditional.hh"
 #include "cpu/pred/indirect.hh"
 #include "cpu/pred/ras.hh"
@@ -149,9 +150,9 @@ class BPredUnit : public SimObject
      * and/or copied for use later.
      * @param tid The thread id.
      * @param pc The PC to look up.
-     * @return The address of the target of the branch.
+     * @return The address of the target of the branch and the latency of the lookup.
      */
-    const PCStateBase *
+    const BTBLookupResult
     BTBLookup(ThreadID tid, PCStateBase &pc)
     {
         return btb->lookup(tid, pc.instAddr());
@@ -428,6 +429,9 @@ class BPredUnit : public SimObject
                                bool overridden);
 
   protected:
+    /** Whether the BTB is a two-level BTB or not. */
+    bool isTwoLevelBTB;
+
     /** Number of the threads for which the branch history is maintained. */
     const unsigned numThreads;
 
@@ -512,6 +516,8 @@ class BPredUnit : public SimObject
         statistics::Scalar BTBHits;
         statistics::Formula BTBHitRatio;
         statistics::Scalar BTBMispredicted;
+        statistics::Scalar L1BTBHits;
+        statistics::Scalar L2BTBHits;
 
         /** Indirect stats */
         statistics::Scalar indirectLookups;

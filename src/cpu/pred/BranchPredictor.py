@@ -85,6 +85,7 @@ class BranchTargetBuffer(ClockedObject):
     abstract = True
 
     numThreads = Param.Unsigned(Parent.numThreads, "Number of threads")
+    latency = Param.Cycles(0, "Latency of the BTB (in cycles)")
 
 
 class BTBIndexingPolicy(SimObject):
@@ -144,6 +145,44 @@ class SimpleBTB(BranchTargetBuffer):
         "BTB indexing policy",
     )
 
+class TwoLevelBTB(BranchTargetBuffer):
+    type = "TwoLevelBTB"
+    cxx_class = "gem5::branch_prediction::TwoLevelBTB"
+    cxx_header = "cpu/pred/two_level_btb.hh"
+
+    # L1 BTB configuration
+    l1NumEntries = Param.Unsigned(256, "Number of L1 BTB entries")
+    l1Associativity = Param.Unsigned(8, "L1 BTB associativity")
+    l1Latency = Param.Cycles(0, "L1 BTB access latency in cycles")
+    l1ReplPolicy = Param.BaseReplacementPolicy(
+        LRURP(), "L1 BTB replacement policy"
+    )
+    l1IndexingPolicy = Param.BTBIndexingPolicy(
+        BTBSetAssociative(
+            assoc=Parent.l1Associativity,
+            num_entries=Parent.l1NumEntries,
+            set_shift=Parent.instShiftAmt,
+            numThreads=1,
+        ),
+        "L1 BTB indexing policy",
+    )
+
+    # L2 BTB configuration
+    l2NumEntries = Param.Unsigned(4096, "Number of L2 BTB entries")
+    l2Associativity = Param.Unsigned(8, "L2 BTB associativity")
+    l2Latency = Param.Cycles(4, "L2 BTB access latency in cycles")
+    l2ReplPolicy = Param.BaseReplacementPolicy(
+        LRURP(), "L2 BTB replacement policy"
+    )
+    l2IndexingPolicy = Param.BTBIndexingPolicy(
+        BTBSetAssociative(
+            assoc=Parent.l2Associativity,
+            num_entries=Parent.l2NumEntries,
+            set_shift=Parent.instShiftAmt,
+            numThreads=1,
+        ),
+        "L2 BTB indexing policy",
+    )
 
 class ConditionalPredictor(ClockedObject):
     type = "ConditionalPredictor"

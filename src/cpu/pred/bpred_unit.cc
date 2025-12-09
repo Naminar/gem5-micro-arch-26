@@ -69,6 +69,7 @@ BPredUnit::BPredUnit(const Params &params)
       iPred(params.indirectBranchPred),
       stats(this)
 {
+    isTwoLevelBTB = (dynamic_cast<const TwoLevelBTB*>(btb) != nullptr);
 }
 
 
@@ -206,9 +207,20 @@ BPredUnit::predict(const StaticInstPtr &inst, const InstSeqNum &seqNum,
      * chance to detect a branch without a BTB hit.
      */
     stats.BTBLookups++;
-    const PCStateBase * btb_target = btb->lookup(tid, pc.instAddr(), brType);
+    BTBLookupResult btb_res = btb->lookup(tid, pc.instAddr(), brType);
+    const PCStateBase * btb_target = btb_res.target;
+    // The BTB and CBP are accessed in parallel.
+    // The total latency should be the maximum of the bpred latency and the BTB latency.
+    totalLatency = std::max(totalLatency, btb_res.latency);
     if (btb_target) {
         stats.BTBHits++;
+        if (isTwoLevelBTB) {
+            if (btb_res.l1_hit) {
+                stats.L1BTBHits++;
+            } else if (btb_res.l2_hit) {
+                stats.L2BTBHits++;
+            }
+        }
         hist->btbHit = true;
 
         if (hist->predTaken) {
@@ -797,6 +809,10 @@ BPredUnit::BPredUnitStats::BPredUnitStats(BPredUnit *bp)
                BTBHits / BTBLookups),
       ADD_STAT(BTBMispredicted, statistics::units::Count::get(),
                "Number BTB mispredictions. No target found or target wrong"),
+      ADD_STAT(L1BTBHits, statistics::units::Count::get(),
+               "Number of L1 BTB hits (Two-Level BTB only)"),
+      ADD_STAT(L2BTBHits, statistics::units::Count::get(),
+               "Number of L2 BTB hits (Two-Level BTB only)"),
       ADD_STAT(indirectLookups, statistics::units::Count::get(),
                "Number of indirect predictor lookups."),
       ADD_STAT(indirectHits, statistics::units::Count::get(),
