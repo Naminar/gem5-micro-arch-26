@@ -401,8 +401,8 @@ TAGE_SC_L::branchPlaceholder(ThreadID tid, Addr pc, bool uncond,
     bp_history = (void *)(bi);
 }
 
-bool
-TAGE_SC_L::predict(ThreadID tid, Addr pc, bool cond_branch, void* &b)
+Prediction
+TAGE_SC_L::predict(ThreadID tid, Addr pc, bool cond_branch, void *&b)
 {
     TageSCLBranchInfo *bi = new TageSCLBranchInfo(*tage,
                                                   *statisticalCorrector,
@@ -412,9 +412,8 @@ TAGE_SC_L::predict(ThreadID tid, Addr pc, bool cond_branch, void* &b)
 
     bool pred_taken = tage->tagePredict(tid, pc, cond_branch,
                                         bi->tageBranchInfo);
-    pred_taken = loopPredictor->loopPredict(tid, pc, cond_branch,
-                                            bi->lpBranchInfo, pred_taken,
-                                            instShiftAmt);
+    pred_taken = loopPredictor->loopPredict(
+        tid, pc, cond_branch, bi->lpBranchInfo, pred_taken, instShiftAmt);
 
     if (bi->lpBranchInfo->loopPredUsed) {
         bi->tageBranchInfo->provider = LOOP;
@@ -454,7 +453,7 @@ TAGE_SC_L::predict(ThreadID tid, Addr pc, bool cond_branch, void* &b)
     // record final prediction
     bi->lpBranchInfo->predTaken = pred_taken;
 
-    return pred_taken;
+    return staticPrediction(pred_taken);
 }
 
 void
