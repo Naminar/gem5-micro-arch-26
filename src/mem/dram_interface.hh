@@ -627,6 +627,9 @@ class DRAMInterface : public MemInterface
         statistics::Formula busUtilRead;
         statistics::Formula busUtilWrite;
         statistics::Formula pageHitRate;
+
+        // Number of precharge commands issued
+        statistics::Scalar precharges;
     };
 
     DRAMStats stats;
