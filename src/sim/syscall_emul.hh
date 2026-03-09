@@ -2381,7 +2381,7 @@ prlimitFunc(SyscallDesc *desc, ThreadContext *tc,
 }
 
 /// Target clock_gettime() function.
-template <class OS, typename TS = OS::timespec>
+template <class OS, typename TS = typename OS::timespec>
 SyscallReturn
 clock_gettimeFunc(SyscallDesc *desc, ThreadContext *tc,
                   int clk_id, VPtr<TS> tp)
