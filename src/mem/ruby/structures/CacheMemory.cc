@@ -638,6 +638,13 @@ CacheMemoryStats::CacheMemoryStats(statistics::Group *parent)
         .init(RubyRequestType_NUM)
         .flags(statistics::pdf | statistics::total);
 
+    read_hits.flags(statistics::nozero);
+    write_hits.flags(statistics::nozero);
+    read_misses.flags(statistics::nozero);
+    write_misses.flags(statistics::nozero);
+    read_accesses.flags(statistics::nozero);
+    write_accesses.flags(statistics::nozero);
+
     for (int i = 0; i < RubyAccessMode_NUM; i++) {
         m_accessModeType
             .subname(i, RubyAccessMode_to_string(RubyAccessMode(i)))
