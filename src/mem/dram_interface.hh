@@ -218,6 +218,9 @@ class DRAMInterface : public MemInterface
          * Track time spent in each power state.
          */
         statistics::Vector pwrStateTime;
+
+        // Number of precharge commands issued
+        statistics::Scalar precharges;
     };
 
     /**
@@ -627,9 +630,6 @@ class DRAMInterface : public MemInterface
         statistics::Formula busUtilRead;
         statistics::Formula busUtilWrite;
         statistics::Formula pageHitRate;
-
-        // Number of precharge commands issued
-        statistics::Scalar precharges;
     };
 
     DRAMStats stats;

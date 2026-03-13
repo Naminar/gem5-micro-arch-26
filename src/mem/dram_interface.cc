@@ -292,8 +292,6 @@ DRAMInterface::prechargeBank(Rank& rank_ref, Bank& bank, Tick pre_tick,
     // the page
     stats.bytesPerActivate.sample(bank.bytesAccessed);
 
-    stats.precharges++;
-
     bank.openRow = Bank::NO_ROW;
 
     Tick pre_at = pre_tick;
@@ -1368,6 +1366,8 @@ DRAMInterface::Rank::processRefreshEvent()
 
             // precharge all banks in rank
             cmdList.push_back(Command(MemCommand::PREA, 0, pre_at));
+            stats.precharges++;
+
 
             DPRINTF(DRAMPower, "%llu,PREA,0,%d\n",
                     divCeil(pre_at, dram.tCK) -
@@ -1917,9 +1917,7 @@ DRAMInterface::DRAMStats::DRAMStats(DRAMInterface &_dram)
                "Data bus utilization in percentage for writes"),
 
       ADD_STAT(pageHitRate, statistics::units::Ratio::get(),
-               "Row buffer hit rate, read and write combined"),
-      ADD_STAT(precharges, statistics::units::Count::get(),
-               "Number of precharge commands issued")
+               "Row buffer hit rate, read and write combined")
 {
 }
 
@@ -2004,7 +2002,9 @@ DRAMInterface::RankStats::RankStats(DRAMInterface &_dram, Rank &_rank)
     ADD_STAT(totalIdleTime, statistics::units::Tick::get(),
              "Total Idle time Per DRAM Rank"),
     ADD_STAT(pwrStateTime, statistics::units::Tick::get(),
-             "Time in different power states")
+             "Time in different power states"),
+    ADD_STAT(precharges, statistics::units::Count::get(),
+             "Number of precharge commands issued")
 {
 }
 
