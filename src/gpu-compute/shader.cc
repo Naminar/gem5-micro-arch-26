@@ -544,7 +544,6 @@ Shader::notifyCuActive() {
     if (cur > _lastActiveCycle) {
         _lastActiveCycle = cur;
         stats.shaderActiveCycles++;
-
     }
 }
 
