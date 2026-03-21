@@ -117,6 +117,8 @@ class Sequencer : public RubyPort
                       Cycles(0), Cycles(0), true);
     }
 
+    void stashCallback(Addr address);
+
     void readCallback(Addr address,
                       DataBlock& data,
                       const bool externalHit = false,
