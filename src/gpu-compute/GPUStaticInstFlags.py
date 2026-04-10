@@ -48,9 +48,6 @@ class GPUStaticInstFlags(Enum):
         "FpLg",  # Fp Logarithms
         "FpSin",  # Fp Sin
         "FpExp",  # Fp Exp
-        "DpMul",  # Double-Precision Muls
-        "DpDiv",  # Double-Precision Divs
-        "Tensor",  # Tensor Insts
         "Tex",  # Texture Insts
         "Branch",  # Branch instruction
         "CondBranch",  # Conditinal Branch instruction
