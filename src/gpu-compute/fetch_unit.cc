@@ -599,6 +599,17 @@ FetchUnit::FetchBufDesc::decodeInsts()
                                                wavefront->computeUnit->
                                                 getAndIncSeqNum());
             wavefront->instructionBuffer.push_back(gpu_dyn_inst);
+            if (gpu_dyn_inst->isVector()) {
+                wavefront->computeUnit->stats.decodedInsts++;
+                if (gpu_dyn_inst->isALU()) {
+                    if (gpu_dyn_inst->isF16() || gpu_dyn_inst->isF32() ||
+                        gpu_dyn_inst->isF64()) {
+                        wavefront->computeUnit->stats.decodedFpInsts++;
+                    } else {
+                        wavefront->computeUnit->stats.decodedIntInsts++;
+                    }
+                }
+            }
 
             DPRINTF(GPUFetch, "WF[%d][%d]: Id%ld decoded %s (%d bytes). "
                     "%d bytes remain.\n", wavefront->simdId,
@@ -639,6 +650,18 @@ FetchUnit::FetchBufDesc::decodeSplitInst()
                                        wavefront->computeUnit->
                                            getAndIncSeqNum());
     wavefront->instructionBuffer.push_back(gpu_dyn_inst);
+    // TODO: stats below *only* apply to vector insts.
+    if (gpu_dyn_inst->isVector()) {
+        wavefront->computeUnit->stats.decodedInsts++;
+        if (gpu_dyn_inst->isALU()) {
+            if (gpu_dyn_inst->isF16() || gpu_dyn_inst->isF32() ||
+                gpu_dyn_inst->isF64()) {
+                wavefront->computeUnit->stats.decodedFpInsts++;
+            } else {
+                wavefront->computeUnit->stats.decodedIntInsts++;
+            }
+        }
+    }
 
     DPRINTF(GPUFetch, "WF[%d][%d]: Id%d decoded split inst %s (%#x) "
             "(%d bytes). %d bytes remain in %d buffered lines.\n",
