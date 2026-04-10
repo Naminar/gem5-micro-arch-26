@@ -1358,6 +1358,7 @@ DRAMInterface::Rank::processRefreshEvent()
             for (auto &b : banks) {
                 if (b.openRow != Bank::NO_ROW) {
                     dram.prechargeBank(*this, b, pre_at, true, false);
+                    stats.precharges++;
                 } else {
                     b.actAllowedAt = std::max(b.actAllowedAt, act_allowed_at);
                     b.preAllowedAt = std::max(b.preAllowedAt, pre_at);
@@ -1366,8 +1367,6 @@ DRAMInterface::Rank::processRefreshEvent()
 
             // precharge all banks in rank
             cmdList.push_back(Command(MemCommand::PREA, 0, pre_at));
-            stats.precharges++;
-
 
             DPRINTF(DRAMPower, "%llu,PREA,0,%d\n",
                     divCeil(pre_at, dram.tCK) -
@@ -1855,7 +1854,7 @@ DRAMInterface::DRAMStats::DRAMStats(DRAMInterface &_dram)
                "Number of DRAM write bursts"),
 
       ADD_STAT(perBankRdBursts, statistics::units::Count::get(),
-               "Per bank write bursts"),
+               "Per bank read bursts"),
       ADD_STAT(perBankWrBursts, statistics::units::Count::get(),
                "Per bank write bursts"),
 
