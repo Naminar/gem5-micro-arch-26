@@ -927,6 +927,7 @@ ComputeUnit::exec()
 
     stats.totalCycles++;
     execCycles++;
+    shader->notifyCuActive();
 
     if (shader->getProgressInterval() != 0 &&
         execCycles >= shader->getProgressInterval()) {
@@ -2162,6 +2163,7 @@ ComputeUnit::ITLBPort::recvReqRetry()
 void
 ComputeUnit::updateInstStats(GPUDynInstPtr gpuDynInst)
 {
+    stats.totalInsts++;
     if (gpuDynInst->isScalar()) {
         if (gpuDynInst->isALU() && !gpuDynInst->isWaitcnt()) {
             stats.sALUInsts++;
@@ -2266,6 +2268,9 @@ ComputeUnit::updateInstStats(GPUDynInstPtr gpuDynInst)
                 break;
             }
         }
+    }
+    if (gpuDynInst->isTex()) {
+        stats.texInsts++;
     }
 }
 
@@ -2499,43 +2504,82 @@ ComputeUnit::LDSPort::recvReqRetry()
 }
 
 ComputeUnit::ComputeUnitStats::ComputeUnitStats(statistics::Group *parent,
-    int n_wf)
+                                                int n_wf)
     : statistics::Group(parent),
       ADD_STAT(vALUInsts, "Number of vector ALU insts issued."),
       ADD_STAT(vALUInstsPerWF, "The avg. number of vector ALU insts issued "
-               "per-wavefront."),
+                               "per-wavefront."),
       ADD_STAT(sALUInsts, "Number of scalar ALU insts issued."),
+      ADD_STAT(totalInsts, "Number of total insts issued."),
+      ADD_STAT(decodedInsts, "Number of total decoded instructions."),
+      ADD_STAT(decodedIntInsts, "Number of total decoded"
+                                "integer instructions."),
+      ADD_STAT(decodedFpInsts, "Number of total decoded FP instructions."),
+      ADD_STAT(intInsts, "Number of total integer instructions"
+                         "executed (vector only)."),
+      ADD_STAT(fpInsts, "Number of total fp instructions"
+                        "executed (vector only)."),
+      ADD_STAT(dpInsts, "Number of total double fp instructions"
+                        "executed (vector only)."),
+      ADD_STAT(intMulInsts, "Number of total integer mult instructions"
+                            "executed (vector only)."),
+      ADD_STAT(intMul24Insts, "Number of  24-bit integer mult instructions"
+                              "executed (vector only)."),
+      ADD_STAT(intMul32Insts, "Number of 32-bit integer mult instructions"
+                              "executed (vector only)."),
+      ADD_STAT(intDivInsts, "Number of integer div instructions"
+                            "executed (vector only)."),
+      ADD_STAT(fpMulInsts, "Number of fp mult instructions"
+                           "executed (vector only)."),
+      ADD_STAT(fpDivInsts, "Number of fp div instructions"
+                           "executed (vector only)."),
+      ADD_STAT(fpSqrtInsts, "Number of fp square-root instructions"
+                            "executed (vector only)."),
+      ADD_STAT(fpLgInsts, "Number of fp logarithm instructions"
+                          "executed (vector only)."),
+      ADD_STAT(fpSinInsts, "Number of fp sin instructions executed"
+                           "(vector only)."),
+      ADD_STAT(fpExpInsts, "Number of fp exponential instructions"
+                           "executed (vector only)."),
+      ADD_STAT(dpMulInsts, "Number of double fp mult instructions"
+                           "executed (vector only)."),
+      ADD_STAT(dpDivInsts, "Number of double fp div instructions"
+                           "executed (vector only)."),
+      ADD_STAT(texInsts, "Number of texture instructions executed"),
       ADD_STAT(sALUInstsPerWF, "The avg. number of scalar ALU insts issued "
-               "per-wavefront."),
+                               "per-wavefront."),
       ADD_STAT(instCyclesVALU,
                "Number of cycles needed to execute VALU insts."),
       ADD_STAT(instCyclesSALU,
                "Number of cycles needed to execute SALU insts."),
-      ADD_STAT(threadCyclesVALU, "Number of thread cycles used to execute "
+      ADD_STAT(threadCyclesVALU,
+               "Number of thread cycles used to execute "
                "vector ALU ops. Similar to instCyclesVALU but multiplied by "
                "the number of active threads."),
       ADD_STAT(vALUUtilization,
                "Percentage of active vector ALU threads in a wave."),
       ADD_STAT(ldsNoFlatInsts, "Number of LDS insts issued, not including FLAT"
-               " accesses that resolve to LDS."),
-      ADD_STAT(ldsNoFlatInstsPerWF, "The avg. number of LDS insts (not "
+                               " accesses that resolve to LDS."),
+      ADD_STAT(ldsNoFlatInstsPerWF,
+               "The avg. number of LDS insts (not "
                "including FLAT accesses that resolve to LDS) per-wavefront."),
       ADD_STAT(flatVMemInsts,
                "The number of FLAT insts that resolve to vmem issued."),
       ADD_STAT(flatVMemInstsPerWF, "The average number of FLAT insts that "
-               "resolve to vmem issued per-wavefront."),
+                                   "resolve to vmem issued per-wavefront."),
       ADD_STAT(flatLDSInsts,
                "The number of FLAT insts that resolve to LDS issued."),
       ADD_STAT(flatLDSInstsPerWF, "The average number of FLAT insts that "
-               "resolve to LDS issued per-wavefront."),
+                                  "resolve to LDS issued per-wavefront."),
       ADD_STAT(vectorMemWrites,
                "Number of vector mem write insts (excluding FLAT insts)."),
-      ADD_STAT(vectorMemWritesPerWF, "The average number of vector mem write "
+      ADD_STAT(vectorMemWritesPerWF,
+               "The average number of vector mem write "
                "insts (excluding FLAT insts) per-wavefront."),
       ADD_STAT(vectorMemReads,
                "Number of vector mem read insts (excluding FLAT insts)."),
       ADD_STAT(vectorMemReadsPerWF, "The avg. number of vector mem read insts "
-               "(excluding FLAT insts) per-wavefront."),
+                                    "(excluding FLAT insts) per-wavefront."),
       ADD_STAT(scalarMemWrites, "Number of scalar mem write insts."),
       ADD_STAT(scalarMemWritesPerWF,
                "The average number of scalar mem write insts per-wavefront."),
@@ -2554,11 +2598,14 @@ ComputeUnit::ComputeUnitStats::ComputeUnitStats(statistics::Group *parent,
                "Number of scalar mem writes per kilo-instruction"),
       ADD_STAT(scalarMemInstsPerKiloInst,
                "Number of scalar mem insts per kilo-instruction"),
-      ADD_STAT(instCyclesVMemPerSimd, "Number of cycles to send address, "
+      ADD_STAT(instCyclesVMemPerSimd,
+               "Number of cycles to send address, "
                "command, data from VRF to vector memory unit, per SIMD"),
-      ADD_STAT(instCyclesScMemPerSimd, "Number of cycles to send address, "
+      ADD_STAT(instCyclesScMemPerSimd,
+               "Number of cycles to send address, "
                "command, data from SRF to scalar memory unit, per SIMD"),
-      ADD_STAT(instCyclesLdsPerSimd, "Number of cycles to send address, "
+      ADD_STAT(instCyclesLdsPerSimd,
+               "Number of cycles to send address, "
                "command, data from VRF to LDS unit, per SIMD"),
       ADD_STAT(globalReads, "Number of reads to the global segment"),
       ADD_STAT(globalWrites, "Number of writes to the global segment"),
@@ -2614,7 +2661,7 @@ ComputeUnit::ComputeUnitStats::ComputeUnitStats(statistics::Group *parent,
                "Workgroup blocked due to LDS capacity"),
       ADD_STAT(numInstrExecuted, "number of instructions executed"),
       ADD_STAT(execRateDist, "Instruction Execution Rate: Number of executed "
-               "vector instructions per cycle"),
+                             "vector instructions per cycle"),
       ADD_STAT(numVecOpsExecuted,
                "number of vec ops executed (e.g. WF size/inst)"),
       ADD_STAT(numVecOpsExecutedF16,
@@ -2659,7 +2706,8 @@ ComputeUnit::ComputeUnitStats::ComputeUnitStats(statistics::Group *parent,
       ADD_STAT(vpc_f32, "F32 Vector Operations per cycle (this CU only)"),
       ADD_STAT(vpc_f64, "F64 Vector Operations per cycle (this CU only)"),
       ADD_STAT(ipc, "Instructions per cycle (this CU only)"),
-      ADD_STAT(controlFlowDivergenceDist, "number of lanes active per "
+      ADD_STAT(controlFlowDivergenceDist,
+               "number of lanes active per "
                "instruction (over all instructions)"),
       ADD_STAT(activeLanesPerGMemInstrDist,
                "number of active lanes per global memory instruction"),
@@ -2667,9 +2715,11 @@ ComputeUnit::ComputeUnitStats::ComputeUnitStats(statistics::Group *parent,
                "number of active lanes per local memory instruction"),
       ADD_STAT(numALUInstsExecuted,
                "Number of dynamic non-GM memory insts executed"),
-      ADD_STAT(numTimesWgBlockedDueVgprAlloc, "Number of times WGs are "
+      ADD_STAT(numTimesWgBlockedDueVgprAlloc,
+               "Number of times WGs are "
                "blocked due to VGPR allocation per SIMD"),
-      ADD_STAT(numTimesWgBlockedDueSgprAlloc, "Number of times WGs are "
+      ADD_STAT(numTimesWgBlockedDueSgprAlloc,
+               "Number of times WGs are "
                "blocked due to SGPR allocation per SIMD"),
       ADD_STAT(numCASOps, "number of compare and swap operations"),
       ADD_STAT(numFailedCASOps,
@@ -2677,7 +2727,7 @@ ComputeUnit::ComputeUnitStats::ComputeUnitStats(statistics::Group *parent,
       ADD_STAT(completedWfs, "number of completed wavefronts"),
       ADD_STAT(completedWGs, "number of completed workgroups"),
       ADD_STAT(headTailLatency, "ticks between first and last cache block "
-               "arrival at coalescer"),
+                                "arrival at coalescer"),
       ADD_STAT(instInterleave, "Measure of instruction interleaving per SIMD")
 {
     ComputeUnit *cu = static_cast<ComputeUnit*>(parent);

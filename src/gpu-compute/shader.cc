@@ -55,7 +55,8 @@ namespace gem5
 {
 
 Shader::Shader(const Params &p) : ClockedObject(p),
-    _activeCus(0), _lastInactiveTick(0), cpuThread(nullptr),
+    _activeCus(0), _lastInactiveTick(0), _lastActiveCycle(0),
+    cpuThread(nullptr),
     gpuTc(nullptr), cpuPointer(p.cpu_pointer),
     tickEvent([this]{ execScheduledAdds(); }, "Shader scheduled adds event",
           false, Event::CPU_Tick_Pri),
@@ -538,6 +539,15 @@ Shader::sampleLineRoundTrip(const std::map<Addr, std::vector<Tick>>& lineMap)
 }
 
 void
+Shader::notifyCuActive() {
+    Cycles cur = curCycle();
+    if (cur > _lastActiveCycle) {
+        _lastActiveCycle = cur;
+        stats.shaderActiveCycles++;
+    }
+}
+
+void
 Shader::notifyCuSleep() {
     // If all CUs attached to his shader are asleep, update shaderActiveTicks
     panic_if(_activeCus <= 0 || _activeCus > cuList.size(),
@@ -612,6 +622,8 @@ Shader::ShaderStats::ShaderStats(statistics::Group *parent, int wf_size)
                "Number of cache lines for coalesced request"),
       ADD_STAT(shaderActiveTicks,
                "Total ticks that any CU attached to this shader is active"),
+      ADD_STAT(shaderActiveCycles,
+               "Total cycles that any CU attached to this shader is active"),
       ADD_STAT(vectorInstSrcOperand,
                "vector instruction source operand distribution"),
       ADD_STAT(vectorInstDstOperand,
