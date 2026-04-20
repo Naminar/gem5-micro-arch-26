@@ -380,9 +380,11 @@ class MI355X(MI300X):
             "    sh /home/gem5/load_amdgpu.sh\n"
             "elif [ ! -f /lib/modules/`uname -r`/updates/dkms/amdgpu.ko ]; then\n"
             '    echo "ERROR: Missing DKMS package for kernel `uname -r`. Exiting gem5."\n'
+            "    sleep 60\n"
             "    /sbin/m5 exit\n"
             "else\n"
-            "    modprobe -v amdgpu ip_block_mask=0x6f ppfeaturemask=0 dpm=0 audio=0 ras_enable=0 discovery=2\n"
+            '   echo "I am in ROCM 6: overriding the ip_block_mask value"\n'
+            "   modprobe -v amdgpu ip_block_mask=0x67 ppfeaturemask=0 dpm=0 audio=0 ras_enable=0 discovery=2\n"
             "fi\n"
         )
 

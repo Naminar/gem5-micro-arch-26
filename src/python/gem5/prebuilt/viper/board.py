@@ -276,8 +276,12 @@ class ViperBoard(X86Board):
         application_command = (
             f'echo "{encodedBin}" | base64 -d > myapp\n'
             "chmod +x myapp\n"
-            f"./myapp {opts}\n"
-            "sleep 20\n"
+            "./myapp {}\n"
+            "ls -ltr\n"
+            "rocm-smi --setcomputepartition CPX \n"
+            "./myapp {}\n"
+            "echo 'Application completed'\n"
+            "sleep 60\n"
             "/sbin/m5 exit\n"
         )
 
