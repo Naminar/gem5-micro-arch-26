@@ -38,7 +38,7 @@ engine: copilot
 
 # Weekly Repo Status
 
-Create an weekly status report for the repo as a GitHub issue.
+Create a weekly status report for the repo as a GitHub issue.
 
 ## What to include
 
