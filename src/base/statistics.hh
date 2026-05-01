@@ -956,9 +956,13 @@ class VectorBase : public DataWrapVec<Derived, VectorInfoProxy>
         fatal_if(s <= 0, "Storage size must be positive");
         fatal_if(check(), "Stat has already been initialized");
 
-        storage.reserve(s);
+        // Use a local temporary vector to avoid false positive -Warray-bounds
+        // warnings from both GCC 15 and Clang.
+        std::vector<Storage *> temp;
+        temp.reserve(s);
         for (size_type i = 0; i < s; ++i)
-            storage.push_back(new Storage(this->info()->getStorageParams()));
+            temp.push_back(new Storage(this->info()->getStorageParams()));
+        storage = std::move(temp);
 
         this->setInit();
     }
@@ -1406,9 +1410,13 @@ class VectorDistBase : public DataWrapVec<Derived, VectorDistInfoProxy>
         fatal_if(s <= 0, "Storage size must be positive");
         fatal_if(check(), "Stat has already been initialized");
 
-        storage.reserve(s);
+        // Use a local temporary vector to avoid false positive -Warray-bounds
+        // warnings from both GCC 15 and Clang.
+        std::vector<Storage *> temp;
+        temp.reserve(s);
         for (size_type i = 0; i < s; ++i)
-            storage.push_back(new Storage(this->info()->getStorageParams()));
+            temp.push_back(new Storage(this->info()->getStorageParams()));
+        storage = std::move(temp);
 
         this->setInit();
     }
