@@ -675,6 +675,23 @@ LSQUnit::executeLoad(const DynInstPtr &inst)
         iewStage->instToCommit(inst);
         iewStage->activityThisCycle();
     } else {
+        // Prefetch instructions can commit immediately after the
+        // memory request is successfully issued, without waiting
+        // for the response. However, if executing inside an HTM
+        // transaction the prefetch must wait for the response so
+        // that a cache-signaled transaction-abort fault is not
+        // dropped (the fault is set in completeDataAccess when
+        // pkt->htmTransactionFailedInCache(), and that only runs
+        // when the response arrives).
+        if ((inst->isDataPrefetch() || inst->isInstPrefetch()) &&
+            inst->savedRequest && inst->savedRequest->isSent() &&
+            !inst->inHtmTransactionalState()) {
+            inst->setExecuted();
+            iewStage->instToCommit(inst);
+            iewStage->activityThisCycle();
+            return NoFault;
+        }
+
         if (inst->effAddrValid()) {
             auto it = inst->lqIt;
             ++it;
