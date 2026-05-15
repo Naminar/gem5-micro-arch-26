@@ -83,15 +83,23 @@ class MemBus(SystemXBar):
     default = Self.badaddr_responder.pio
 
 
-def attach_9p(parent):
+def attach_9p(parent, root=None, tag="/dev/root", debug=False):
+    if not m5.defines.buildEnv.get("BUILD_9PUFS", False):
+        fatal(
+            "The npfs-backed VirtIO 9P device is not available in this "
+            "gem5 binary. Rebuild gem5 with NPFS_PATH set to the npfs "
+            "source directory."
+        )
+
     viopci = PciVirtIO()
-    viopci.vio = VirtIO9PDiod()
-    viodir = os.path.realpath(os.path.join(m5.options.outdir, "9p"))
-    viopci.vio.root = os.path.join(viodir, "share")
-    viopci.vio.socketPath = os.path.join(viodir, "socket")
-    os.makedirs(viopci.vio.root, exist_ok=True)
-    if os.path.exists(viopci.vio.socketPath):
-        os.remove(viopci.vio.socketPath)
+    viopci.vio = VirtIO9PUfs()
+    if root is None:
+        viodir = os.path.realpath(os.path.join(m5.options.outdir, "9p"))
+        root = os.path.join(viodir, "share")
+        os.makedirs(root, exist_ok=True)
+    viopci.vio.root = os.path.realpath(root)
+    viopci.vio.tag = tag
+    viopci.vio.debug = debug
     parent.viopci = viopci
     parent.attachPciDevice(viopci)
 
