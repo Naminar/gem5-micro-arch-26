@@ -489,7 +489,7 @@ class PciDevice : public DmaDevice
      * (configuration, ...) can be changed, so this will send a range
      * change to the peer request port.
      */
-    void recvBusChange();
+    virtual void recvBusChange() = 0;
 };
 
 /**
@@ -529,6 +529,14 @@ class PciEndpoint : public PciDevice
      * @param section The section name of this object
      */
     void unserialize(CheckpointIn &cp) override;
+
+    /**
+     * Called to receive a bus number change from the PCI upstream.
+     * A bus number change means that all address ranges
+     * (configuration, ...) can be changed, so this will send a range
+     * change to the peer request port.
+     */
+    void recvBusChange() override;
 };
 
 /**
@@ -569,6 +577,14 @@ class PciType1Device : public PciDevice
      * @param section The section name of this object
      */
     void unserialize(CheckpointIn &cp) override;
+
+    /**
+     * Called to receive a bus number change from the PCI upstream.
+     * A bus number change means that all address ranges
+     * (configuration, ...) can be changed, so this will send a range
+     * change to the peer request port.
+     */
+    void recvBusChange() override;
 };
 
 } // namespace gem5

@@ -43,6 +43,10 @@
 #include "dev/pci/upstream.hh"
 #include "params/PciHost.hh"
 
+#define PCI_FUNCTION_OFFSET 0
+#define PCI_DEVICE_OFFSET 3
+#define PCI_BUS_OFFSET 8
+
 namespace gem5
 {
 
@@ -114,25 +118,32 @@ class GenericPciHost : public PciHost
     AddrRange getConfigAddrRange() const override;
 
   protected: // PciUpstream
-    AddrRange interfaceConfigRange(const PciDevAddr &dev_addr) const override;
+    AddrRange interfaceConfigRange(PciBusNum bus_num,
+                                   PciDevice *device) const override;
 
     Addr
-    interfacePioAddr(const PciDevAddr &dev_addr, Addr pci_addr) const override
+    interfacePioAddr(PciBusNum bus_num, PciDevice *device,
+                     Addr pci_addr) const override
     {
         return pciPioBase + pci_addr;
     }
 
     Addr
-    interfaceMemAddr(const PciDevAddr &dev_addr, Addr pci_addr) const override
+    interfaceMemAddr(PciBusNum bus_num, PciDevice *device,
+                     Addr pci_addr) const override
     {
         return pciMemBase + pci_addr;
     }
 
     Addr
-    interfaceDmaAddr(const PciDevAddr &dev_addr, Addr pci_addr) const override
+    interfaceDmaAddr(PciBusNum bus_num, PciDevice *device,
+                     Addr pci_addr) const override
     {
         return pciDmaBase + pci_addr;
     }
+
+    AddrRange interfaceBusConfigRange(PciBusNum start_bus,
+                                      PciBusNum end_bus) const override;
 
     PciBusNum
     getBusNum() const override
@@ -141,13 +152,16 @@ class GenericPciHost : public PciHost
     }
 
   protected: // Interrupt handling
-    void interfacePostInt(const PciDevAddr &addr, PciIntPin pin) override;
-    void interfaceClearInt(const PciDevAddr &addr, PciIntPin pin) override;
+    void interfacePostInt(PciBusNum bus_num, PciDevice *addr,
+                          PciIntPin pin) override;
+    void interfaceClearInt(PciBusNum bus_num, PciDevice *addr,
+                           PciIntPin pin) override;
 
-    virtual uint32_t mapPciInterrupt(const PciDevAddr &dev_addr,
-                                     PciIntPin pin) const;
+    virtual uint32_t mapPciInterrupt(PciDevice *device, PciIntPin pin) const;
 
   protected:
+    Addr devConfigAddr(PciBusNum bus_num, const PciDevAddr &dev_addr) const;
+
     Platform &platform;
 
     const Addr confBase;
