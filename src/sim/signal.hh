@@ -40,7 +40,9 @@
 #ifndef __SIM_SIGNAL_HH__
 #define __SIM_SIGNAL_HH__
 
+#include <algorithm>
 #include <functional>
+#include <variant>
 
 #include "base/logging.hh"
 #include "sim/port.hh"
@@ -51,6 +53,8 @@ namespace gem5
 template <typename State>
 class SignalSourcePort;
 
+class NumericSignalSourcePort;
+
 template <typename State>
 class SignalSinkPort : public Port
 {
@@ -59,6 +63,7 @@ class SignalSinkPort : public Port
 
   protected:
     friend SignalSourcePort<State>;
+    friend NumericSignalSourcePort;
 
     SignalSourcePort<State> *_source = nullptr;
 
@@ -88,16 +93,7 @@ class SignalSinkPort : public Port
     const State &state() const { return _state; }
     void onChange(OnChangeFunc func) { _onChange = std::move(func); }
 
-    void
-    bind(Port &peer) override
-    {
-        _source = dynamic_cast<SignalSourcePort<State> *>(&peer);
-        fatal_if(!_source, "Attempt to bind signal pin %s to "
-                "incompatible pin %s", name(), peer.name());
-        // The state of sink has to match the state of source.
-        _state = _source->state();
-        Port::bind(peer);
-    }
+    void bind(Port &peer) override;
     void
     unbind() override
     {
@@ -154,6 +150,110 @@ class SignalSourcePort : public Port
         Port::unbind();
     }
 };
+
+class NumericSignalSourcePort : public Port
+{
+  private:
+    std::variant<
+        std::monostate,
+        SignalSinkPort<bool>*,
+        SignalSinkPort<uint32_t>*> numeric_sink_ptr;
+
+    int64_t _state;
+
+  public:
+    NumericSignalSourcePort(const std::string &_name,
+                            PortID _id = InvalidPortID) :
+        Port(_name, _id)
+    {
+        _state = {};
+    }
+
+    // Give an initial value to the _state instead of using a default value.
+    NumericSignalSourcePort(const std::string &_name, PortID _id,
+                            const int64_t &init_state) :
+        NumericSignalSourcePort(_name, _id)
+    {
+        _state = init_state;
+    }
+
+    void
+    set(int64_t new_state, const bool bypass_on_change = false);
+
+    const int64_t &state() const { return _state; }
+
+    void
+    bind(Port &peer) override
+    {
+        numeric_sink_ptr = std::monostate{};
+
+        if (auto *bool_s = dynamic_cast<SignalSinkPort<bool> *>(&peer)) {
+            numeric_sink_ptr = bool_s;
+        }
+        if (auto *uint32_s = dynamic_cast<SignalSinkPort<uint32_t> *>(&peer)) {
+            numeric_sink_ptr = uint32_s;
+        }
+
+        fatal_if(std::holds_alternative<std::monostate>(numeric_sink_ptr),
+             "Attempt to bind numeric signal pin %s to incompatible pin %s",
+             name(), peer.name());
+        Port::bind(peer);
+    }
+
+    void
+    unbind() override
+    {
+        numeric_sink_ptr = std::monostate{};
+        Port::unbind();
+    }
+};
+
+inline void
+NumericSignalSourcePort::set(int64_t new_state,
+                             const bool bypass_on_change) {
+    _state = new_state;
+    std::visit([this, new_state, bypass_on_change](auto &&sink_ptr){
+        using SinkPtrType = std::decay_t<decltype(sink_ptr)>;
+        if constexpr (std::is_same_v<SinkPtrType, SignalSinkPort<bool>*>) {
+            warn_if(new_state > 1 || new_state < 0,
+                    "Value %lld from %s is out of range for bool signal %s.",
+                    new_state, name().c_str(), sink_ptr->name().c_str());
+            sink_ptr->set(new_state != 0, bypass_on_change);
+        }
+        else if constexpr (std::is_same_v<SinkPtrType,
+            SignalSinkPort<uint32_t>*>) {
+            warn_if(new_state < 0 ||
+                new_state > std::numeric_limits<uint32_t>::max(),
+                "Value %lld from %s is out of range for uint32 signal %s.",
+                new_state, name().c_str(), sink_ptr->name().c_str());
+            sink_ptr->set(static_cast<uint32_t>(new_state), bypass_on_change);
+        }
+    }, numeric_sink_ptr);
+}
+
+template <typename State>
+void
+SignalSinkPort<State>::bind(Port &peer) {
+    if (_source = dynamic_cast<SignalSourcePort<State> *>(&peer);
+        _source != nullptr) {
+        // The state of sink has to match the state of source.
+        _state = _source->state();
+        Port::bind(peer);
+        return;
+    }
+    if (auto *numeric_source = dynamic_cast<NumericSignalSourcePort *>(&peer);
+        numeric_source) {
+        if constexpr (std::is_assignable<State &, int64_t>::value) {
+            // The state of sink has to match the state of source.
+            _state = numeric_source->state();
+        }
+        Port::bind(peer);
+        return;
+    }
+
+    fatal("Attempt to bind signal pin %s to "
+          "incompatible pin %s", name(), peer.name());
+}
 
 }  // namespace gem5
 

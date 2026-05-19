@@ -78,3 +78,13 @@ def VectorSignalSinkPort(type_signature):
             super().__init__(sink_role, desc)
 
     return VectorSignalSinkPort
+
+
+NUMERIC_SIGNAL_SOURCE_ROLE = "Numeric signal source"
+Port.compat(NUMERIC_SIGNAL_SOURCE_ROLE, SIGNAL_SINK_ROLE_TEMPLATE % "bool")
+Port.compat(NUMERIC_SIGNAL_SOURCE_ROLE, SIGNAL_SINK_ROLE_TEMPLATE % "uint32_t")
+
+
+class NumericSignalSourcePort(Port):
+    def __init__(self, desc):
+        super().__init__(NUMERIC_SIGNAL_SOURCE_ROLE, desc, is_source=True)
