@@ -29,6 +29,7 @@
 #ifndef __SIM_INIT_SIGNALS_HH__
 #define __SIM_INIT_SIGNALS_HH__
 
+#include <csignal>
 #include <string>
 
 namespace gem5
@@ -43,8 +44,17 @@ void initSignals();
 // separate out sigint handler so that we can restore the python one
 void initSigInt();
 void initSigCont();
-std::string extractStringFromJSON(std::string& full_str, std::string start_str,
-    std::string end_str, size_t& search_start);
+// SIGRTMIN is reserved for KVM (KVM_KICK_SIGNAL); this installs on SIGRTMIN+1.
+// No-op on platforms without real-time signals (e.g. macOS).
+#ifdef SIGRTMIN
+void initSigRTMin();
+#else
+inline void
+initSigRTMin()
+{}
+#endif
+std::string extractStringFromJSON(std::string &full_str, std::string start_str,
+                                  std::string end_str, size_t &search_start);
 void processExternalSignal(void);
 void restoreSigInt();
 
