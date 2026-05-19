@@ -569,9 +569,41 @@ IEW::unblock(ThreadID tid)
 }
 
 void
-IEW::wakeDependents(const DynInstPtr& inst)
+IEW::wakeReadyDependents(ThreadID tid,
+                         const std::vector<PhysRegIdPtr> &ready_regs,
+                         int producers, int dependents, const char *ready_msg)
 {
-    instQueue.wakeDependents(inst);
+    for (const auto dest_reg : ready_regs) {
+        DPRINTF(IEW, ready_msg, dest_reg->index(), dest_reg->className());
+        scoreboard->setReg(dest_reg);
+    }
+
+    if (dependents) {
+        iewStats.producerInst[tid] += producers;
+        iewStats.consumerInst[tid] += dependents;
+    }
+}
+
+void
+IEW::wakeDependents(const DynInstPtr &inst)
+{
+    const int dependents = instQueue.wakeDependents(inst);
+    std::vector<PhysRegIdPtr> ready_regs;
+    ready_regs.reserve(inst->numDestRegs());
+
+    for (int i = 0; i < inst->numDestRegs(); i++) {
+        const PhysRegIdPtr dest_reg = inst->renamedDestIdx(i);
+        if (dest_reg->isDeferredMiscReg()) {
+            continue;
+        }
+
+        if (dest_reg->getNumPinnedWritesToComplete() == 0) {
+            ready_regs.push_back(dest_reg);
+        }
+    }
+
+    wakeReadyDependents(inst->threadNumber, ready_regs, dependents ? 1 : 0,
+                        dependents, "Setting Destination Register %i (%s)\n");
 }
 
 void
@@ -1419,23 +1451,7 @@ IEW::writebackInsts()
         // when it's ready to execute the strictly ordered load.
         if (!inst->isSquashed() && inst->isExecuted() &&
                 inst->getFault() == NoFault) {
-            int dependents = instQueue.wakeDependents(inst);
-
-            for (int i = 0; i < inst->numDestRegs(); i++) {
-                // Mark register as ready if not pinned
-                if (inst->renamedDestIdx(i)->
-                        getNumPinnedWritesToComplete() == 0) {
-                    DPRINTF(IEW,"Setting Destination Register %i (%s)\n",
-                            inst->renamedDestIdx(i)->index(),
-                            inst->renamedDestIdx(i)->className());
-                    scoreboard->setReg(inst->renamedDestIdx(i));
-                }
-            }
-
-            if (dependents) {
-                iewStats.producerInst[tid]++;
-                iewStats.consumerInst[tid]+= dependents;
-            }
+            wakeDependents(inst);
             iewStats.writebackCount[tid]++;
         }
     }
@@ -1505,13 +1521,21 @@ IEW::tick()
         if (fromCommit->commitInfo[tid].doneSeqNum != 0 &&
             !fromCommit->commitInfo[tid].squash &&
             !fromCommit->commitInfo[tid].robSquashing) {
+            const auto deferred_misc_wakeup =
+                instQueue.wakeDeferredMiscDependents(
+                    fromCommit->commitInfo[tid].doneSeqNum, tid);
 
             ldstQueue.commitStores(fromCommit->commitInfo[tid].doneSeqNum,tid);
 
             ldstQueue.commitLoads(fromCommit->commitInfo[tid].doneSeqNum,tid);
 
             updateLSQNextCycle = true;
-            instQueue.commit(fromCommit->commitInfo[tid].doneSeqNum,tid);
+            instQueue.commit(fromCommit->commitInfo[tid].doneSeqNum, tid);
+            wakeReadyDependents(
+                tid, deferred_misc_wakeup.readyRegs,
+                deferred_misc_wakeup.producers,
+                deferred_misc_wakeup.dependents,
+                "Setting Destination Register %i (%s) at commit\n");
         }
 
         if (fromCommit->commitInfo[tid].nonSpecSeqNum != 0) {

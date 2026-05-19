@@ -81,6 +81,24 @@ namespace gem5
 namespace o3
 {
 
+namespace
+{
+
+bool
+hasDeferredMiscDest(const DynInstPtr &inst)
+{
+    for (int dest_reg_idx = 0; dest_reg_idx < inst->numDestRegs();
+         dest_reg_idx++) {
+        if (inst->renamedDestIdx(dest_reg_idx)->isDeferredMiscReg()) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+} // anonymous namespace
+
 IQUnit::IQUnit(const IQUnitParams &params)
     : SimObject(params),
       iqPolicy(params.smtIQPolicy),
@@ -1104,23 +1122,94 @@ InstructionQueue::scheduleNonSpec(const InstSeqNum &inst)
     nonSpecInsts.erase(inst_it);
 }
 
+InstructionQueue::DeferredMiscWakeupInfo
+InstructionQueue::wakeDeferredMiscDependents(const InstSeqNum &inst,
+                                             ThreadID tid)
+{
+    DPRINTF(IQ, "[tid:%i] Waking deferred misc dependents through [sn:%llu]\n",
+            tid, inst);
+
+    DeferredMiscWakeupInfo wakeup_info;
+    const ListIt commit_end = firstUncommitted(inst, tid);
+
+    for (ListIt iq_it = instList[tid].begin(); iq_it != commit_end; ++iq_it) {
+        const DynInstPtr committed_inst = *iq_it;
+        const auto wake_info = wakeMiscDependents(committed_inst);
+
+        if (wake_info.hasDeferredMiscDest) {
+            wakeup_info.readyRegs.insert(wakeup_info.readyRegs.end(),
+                                         wake_info.readyRegs.begin(),
+                                         wake_info.readyRegs.end());
+            wakeup_info.dependents += wake_info.dependents;
+
+            if (wake_info.dependents) {
+                ++wakeup_info.producers;
+            }
+        }
+    }
+
+    return wakeup_info;
+}
+
 void
 InstructionQueue::commit(const InstSeqNum &inst, ThreadID tid)
 {
     DPRINTF(IQ, "[tid:%i] Committing instructions older than [sn:%llu]\n",
             tid,inst);
 
+    instList[tid].erase(instList[tid].begin(), firstUncommitted(inst, tid));
+}
+
+InstructionQueue::ListIt
+InstructionQueue::firstUncommitted(const InstSeqNum &inst, ThreadID tid)
+{
     ListIt iq_it = instList[tid].begin();
 
     while (iq_it != instList[tid].end() &&
            (*iq_it)->seqNum <= inst) {
         ++iq_it;
-        instList[tid].pop_front();
     }
+
+    return iq_it;
 }
 
 int
 InstructionQueue::wakeDependents(const DynInstPtr &completed_inst)
+{
+    return wakeSelectedDependents(completed_inst, false, true);
+}
+
+InstructionQueue::WakeDependentsInfo
+InstructionQueue::wakeMiscDependents(const DynInstPtr &completed_inst)
+{
+    if (!hasDeferredMiscDest(completed_inst)) {
+        return WakeDependentsInfo();
+    }
+
+    WakeDependentsInfo wake_info(
+        wakeSelectedDependents(completed_inst, true, false), true);
+
+    for (int dest_reg_idx = 0; dest_reg_idx < completed_inst->numDestRegs();
+         dest_reg_idx++) {
+        const PhysRegIdPtr dest_reg =
+            completed_inst->renamedDestIdx(dest_reg_idx);
+
+        if (!dest_reg->isDeferredMiscReg()) {
+            continue;
+        }
+
+        if (dest_reg->getNumPinnedWritesToComplete() == 0) {
+            wake_info.readyRegs.push_back(dest_reg);
+        }
+    }
+
+    return wake_info;
+}
+
+int
+InstructionQueue::wakeSelectedDependents(const DynInstPtr &completed_inst,
+                                         bool deferred_misc_only,
+                                         bool process_mem_inst)
 {
     int dependents = 0;
 
@@ -1143,18 +1232,20 @@ InstructionQueue::wakeDependents(const DynInstPtr &completed_inst)
     // instruction if it is a memory instruction.  Also complete the memory
     // instruction at this point since we know it executed without issues.
     ThreadID tid = completed_inst->threadNumber;
-    if (completed_inst->isMemRef()) {
-        memDepUnit[tid].completeInst(completed_inst);
+    if (process_mem_inst) {
+        if (completed_inst->isMemRef()) {
+            memDepUnit[tid].completeInst(completed_inst);
 
-        DPRINTF(IQ, "Completing mem instruction PC: %s [sn:%llu]\n",
-            completed_inst->pcState(), completed_inst->seqNum);
+            DPRINTF(IQ, "Completing mem instruction PC: %s [sn:%llu]\n",
+                    completed_inst->pcState(), completed_inst->seqNum);
 
-        completed_inst->clearInIQ();
-        completed_inst->memOpDone(true);
-    } else if (completed_inst->isReadBarrier() ||
-               completed_inst->isWriteBarrier()) {
-        // Completes a non mem ref barrier
-        memDepUnit[tid].completeInst(completed_inst);
+            completed_inst->clearInIQ();
+            completed_inst->memOpDone(true);
+        } else if (completed_inst->isReadBarrier() ||
+                   completed_inst->isWriteBarrier()) {
+            // Completes a non mem ref barrier
+            memDepUnit[tid].completeInst(completed_inst);
+        }
     }
 
     for (int dest_reg_idx = 0;
@@ -1163,6 +1254,10 @@ InstructionQueue::wakeDependents(const DynInstPtr &completed_inst)
     {
         PhysRegIdPtr dest_reg =
             completed_inst->renamedDestIdx(dest_reg_idx);
+
+        if (dest_reg->isDeferredMiscReg() != deferred_misc_only) {
+            continue;
+        }
 
         // Special case of uniq or control registers.  They are not
         // handled by the IQ and thus have no dependency graph entry.

@@ -57,6 +57,7 @@
 #include "cpu/o3/mem_dep_unit.hh"
 #include "cpu/o3/store_set.hh"
 #include "cpu/op_class.hh"
+#include "cpu/reg_class.hh"
 #include "cpu/timebuf.hh"
 #include "enums/SMTQueuePolicy.hh"
 #include "sim/eventq.hh"
@@ -182,6 +183,24 @@ class InstructionQueue
   public:
     // Typedef of iterator through the list of instructions.
     typedef typename std::list<DynInstPtr>::iterator ListIt;
+
+    struct WakeDependentsInfo
+    {
+        WakeDependentsInfo(int deps = 0, bool has_deferred_misc_dest = false)
+            : dependents(deps), hasDeferredMiscDest(has_deferred_misc_dest)
+        {}
+
+        int dependents;
+        bool hasDeferredMiscDest;
+        std::vector<PhysRegIdPtr> readyRegs;
+    };
+
+    struct DeferredMiscWakeupInfo
+    {
+        std::vector<PhysRegIdPtr> readyRegs;
+        unsigned producers = 0;
+        int dependents = 0;
+    };
 
     /** FU completion event class. */
     class FUCompletion : public Event
@@ -325,6 +344,13 @@ class InstructionQueue
     void scheduleNonSpec(const InstSeqNum &inst);
 
     /**
+     * Wakes misc-reg dependents for instructions that become architecturally
+     * visible once commit reaches IEW.
+     */
+    DeferredMiscWakeupInfo wakeDeferredMiscDependents(const InstSeqNum &inst,
+                                                      ThreadID tid = 0);
+
+    /**
      * Commits all instructions up to and including the given sequence number,
      * for a specific thread.
      */
@@ -332,6 +358,9 @@ class InstructionQueue
 
     /** Wakes all dependents of a completed instruction. */
     int wakeDependents(const DynInstPtr &completed_inst);
+
+    /** Wakes dependents on misc regs that only become visible at commit. */
+    WakeDependentsInfo wakeMiscDependents(const DynInstPtr &completed_inst);
 
     /** Adds a ready memory instruction to the ready list. */
     void addReadyMemInst(const DynInstPtr &ready_inst);
@@ -378,6 +407,10 @@ class InstructionQueue
   private:
     /** Does the actual squashing. */
     void doSquash(ThreadID tid);
+
+    /** Wakes either deferred misc-reg dependents or all others. */
+    int wakeSelectedDependents(const DynInstPtr &completed_inst,
+                               bool deferred_misc_only, bool process_mem_inst);
 
     /////////////////////////
     // Various pointers
@@ -533,6 +566,9 @@ class InstructionQueue
      *  the scoreboard that exists in the rename map.
      */
     std::vector<bool> regScoreboard;
+
+    /** Returns the first IQ entry that is newer than the committed seq num. */
+    ListIt firstUncommitted(const InstSeqNum &inst, ThreadID tid);
 
     /** Adds an instruction to the dependency graph, as a consumer. */
     bool addToDependents(const DynInstPtr &new_inst);

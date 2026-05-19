@@ -169,7 +169,7 @@ class IEW
     /** Squashes instructions in IEW for a specific thread. */
     void squash(ThreadID tid);
 
-    /** Wakes all dependents of a completed instruction. */
+    /** Wakes dependents on results that are visible at writeback. */
     void wakeDependents(const DynInstPtr &inst);
 
     /** Tells memory dependence unit that a memory instruction needs to be
@@ -299,6 +299,11 @@ class IEW
   private:
     /** Updates execution stats based on the instruction. */
     void updateExeInstStats(const DynInstPtr &inst);
+
+    void wakeReadyDependents(ThreadID tid,
+                             const std::vector<PhysRegIdPtr> &ready_regs,
+                             int producers, int dependents,
+                             const char *ready_msg);
 
     /** Pointer to main time buffer used for backwards communication. */
     TimeBuffer<TimeStruct> *timeBuffer;
